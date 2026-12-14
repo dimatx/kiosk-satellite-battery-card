@@ -42,7 +42,10 @@ class PackageTest(unittest.TestCase):
     def test_one_plugin_switch_and_no_groups(self):
         manifest = json.loads((ROOT / "kiosk-satellite-plugin.json").read_text(encoding="utf-8"))
         settings = {s["key"]: s for s in manifest["settings"]}
-        self.assertEqual(list(settings), ["rechargeables", "ignore_label"])
+        self.assertEqual(list(settings), ["rechargeables", "ignore_label", "battery_notes"])
+        self.assertEqual(settings["battery_notes"]["type"], "boolean")
+        self.assertEqual(settings["battery_notes"]["default"], True)
+        self.assertIn("no effect unless", settings["battery_notes"]["description"])
         self.assertEqual(settings["ignore_label"]["type"], "string")
         self.assertEqual(settings["ignore_label"]["default"], "battery_ignore")
         self.assertEqual(settings["rechargeables"]["type"], "boolean")
@@ -67,7 +70,7 @@ class PackageTest(unittest.TestCase):
         self.assertEqual(card["popup"]["name"], "Battery")
 
         settings = {s["key"]: s for s in card["settings"]}
-        self.assertEqual(list(settings), ["title", "low", "critical", "use_device_thresholds",
+        self.assertEqual(list(settings), ["title", "low", "critical",
                                           "healthy_background", "alert_background", "show_unknown"])
         self.assertEqual(settings["title"]["default"], "")
         self.assertEqual((settings["low"]["min"], settings["low"]["max"],
@@ -75,8 +78,6 @@ class PackageTest(unittest.TestCase):
         self.assertEqual((settings["critical"]["min"], settings["critical"]["max"],
                           settings["critical"]["step"], settings["critical"]["default"]),
                          (5, 50, 5, 10))
-        self.assertEqual(settings["use_device_thresholds"]["type"], "switch")
-        self.assertEqual(settings["use_device_thresholds"]["default"], True)
         self.assertEqual(settings["show_unknown"]["type"], "switch")
         self.assertEqual(settings["show_unknown"]["default"], True)
         for key in ("healthy_background", "alert_background"):

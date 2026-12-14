@@ -53,12 +53,13 @@ final class Providers {
      *
      * <p>Left out: entities without a device and entities of service devices (template sensors,
      * composite trackers and summaries such as Entity Availability's "any low battery"), hidden
-     * entities, phones (the companion app), Battery Notes' own low binaries, and anything carrying
+     * entities, phones (the companion app), Battery Notes' own low binaries (or, with {@code useNotes}
+ * off, every Battery Notes entity, so nothing is counted twice), and anything carrying
      * the ignore label on the entity or its device. With {@code skipRechargeable}, a device Battery
      * Notes marks as rechargeable, or one with a charging entity (tablets, cars, vacuums), is left
      * out too.
      */
-    static String discovery(boolean skipRechargeable, String ignoreLabel) {
+    static String discovery(boolean skipRechargeable, String ignoreLabel, boolean useNotes) {
         String label = labelId(ignoreLabel);
         return "{% set ns = namespace(rows=[], mirrors=[], recharge=[], found=[], numeric=[]) %}"
             + "{% set all = (states.sensor | list) + (states.binary_sensor | list) %}"
@@ -71,7 +72,7 @@ final class Providers {
             + "{% set did = device_id(s.entity_id) %}"
             + "{% if did %}"
             + "{% if s.attributes.device_class == 'battery_charging' %}{% set ns.recharge = ns.recharge + [did] %}"
-            + "{% elif s.entity_id in notes and s.entity_id.startswith('sensor.') %}"
+            + "{% elif " + useNotes + " and s.entity_id in notes and s.entity_id.startswith('sensor.') %}"
             + "{% set ns.mirrors = ns.mirrors + [did] %}"
             + "{% if (s.attributes.battery_type or '') | lower == 'rechargeable' %}{% set ns.recharge = ns.recharge + [did] %}{% endif %}"
             + "{% endif %}"
@@ -84,7 +85,7 @@ final class Providers {
             + "{% set note = id in notes %}"
             + "{% set skip = not did or device_attr(did, 'entry_type') == 'service'"
             + " or is_hidden_entity(id) or id in mobiles or id in ignored or did in ignored_devices"
-            + " or (note and id.startswith('binary_sensor.'))"
+            + (useNotes ? " or (note and id.startswith('binary_sensor.'))" : " or note")
             + " or (did in ns.mirrors and not note)"
             + (skipRechargeable
                 ? " or did in ns.recharge or device_entities(did) | select('match', '.*_(charging|charger)$') | list | count > 0"
@@ -113,14 +114,14 @@ final class Providers {
             + "{% endif %}"
             + "{% set ns.rows = ns.rows + [[id, name, 'b' if id.startswith('binary_sensor.') else 'n']] %}"
             + "{% endfor %}"
-            + "{{ dict(rows=ns.rows) | to_json }}";
+            + "{{ dict(rows=ns.rows, notes=(notes | count > 0)) | to_json }}";
     }
 
     /**
      * Watch: the discovered entities, each with its level, raw state, Battery Notes low threshold
      * and the epoch milliseconds of its last change.
      */
-    static String watch(List<String> ids) {
+    static String watch(List<String> ids, boolean useNotes) {
         StringBuilder list = new StringBuilder("[");
         for (int i = 0; i < ids.size(); i++) {
             if (i > 0) list.append(',');
@@ -132,7 +133,7 @@ final class Providers {
             + "{% set st = states[id] %}"
             + "{% if st %}"
             + "{% set level = st.state | float(none) %}"
-            + "{% set low = state_attr(id,'battery_low_threshold') %}"
+            + (useNotes ? "{% set low = state_attr(id,'battery_low_threshold') %}" : "{% set low = none %}")
             + "{% set ns.rows = ns.rows + [[id, level, st.state, (low | float(none)),"
             + " ((as_timestamp(st.last_changed, 0) * 1000) | int)]] %}"
             + "{% endif %}"

@@ -58,6 +58,8 @@ public final class BatteryPlugin implements KioskPlugin {
 
     private boolean skipRechargeable = true;
     private String ignoreLabel = "battery_ignore";
+    private boolean useNotes = true;
+    private boolean notesFound;
     private String discoveryJson;
     private List<String> ids = new ArrayList<>();
     private boolean discovering;
@@ -191,7 +193,9 @@ public final class BatteryPlugin implements KioskPlugin {
             return;
         }
         List<String> found = new ArrayList<>();
-        JSONArray rows = new JSONObject(result).optJSONArray("rows");
+        JSONObject discovered = new JSONObject(result);
+        notesFound = discovered.optBoolean("notes", false);
+        JSONArray rows = discovered.optJSONArray("rows");
         if (rows != null) {
             for (int i = 0; i < rows.length(); i++) {
                 JSONArray row = rows.optJSONArray(i);
@@ -228,7 +232,7 @@ public final class BatteryPlugin implements KioskPlugin {
         Map<String, Object> data = Rollup.build(discoveryJson, result);
         lastData = data;
         publish(data, false);
-        host.status(statusLine(data), false);
+        host.status(statusLine(data) + notesStatus(), false);
     }
 
     /** Renews discovery once the burst that overflowed the event queue has passed. */
@@ -244,7 +248,11 @@ public final class BatteryPlugin implements KioskPlugin {
     private boolean applySettings(Map<String, Object> settings) {
         if (settings == null) return false;
         boolean before = skipRechargeable;
+        boolean beforeNotes = useNotes;
         String beforeLabel = ignoreLabel;
+        Object notes = settings.get("battery_notes");
+        if (notes instanceof Boolean) useNotes = (Boolean) notes;
+        else if (notes != null) useNotes = Boolean.parseBoolean(String.valueOf(notes));
         Object label = settings.get("ignore_label");
         if (label != null) ignoreLabel = Providers.labelId(String.valueOf(label));
         Object value = settings.get("rechargeables");
@@ -253,7 +261,7 @@ public final class BatteryPlugin implements KioskPlugin {
         } else if (value != null) {
             skipRechargeable = Boolean.parseBoolean(String.valueOf(value));
         }
-        return skipRechargeable != before || !ignoreLabel.equals(beforeLabel);
+        return skipRechargeable != before || useNotes != beforeNotes || !ignoreLabel.equals(beforeLabel);
     }
 
     /**
@@ -326,7 +334,7 @@ public final class BatteryPlugin implements KioskPlugin {
         pendingEvent = null;
         host.haUnsubscribe(WATCH_KEY);
         final int attempt = ++generation;
-        String template = Providers.discovery(skipRechargeable, ignoreLabel);
+        String template = Providers.discovery(skipRechargeable, ignoreLabel, useNotes);
         host.haSubscribe(DISCOVERY_KEY, renderTemplate(template), (ok, data, error) -> run(() -> {
             if (attempt != generation) return;
             if (ok) {
@@ -343,7 +351,7 @@ public final class BatteryPlugin implements KioskPlugin {
     private void subscribeWatch() {
         if (stopped || !wanted || ids.isEmpty()) return;
         final int attempt = ++generation;
-        String template = Providers.watch(ids);
+        String template = Providers.watch(ids, useNotes);
         host.haSubscribe(WATCH_KEY, renderTemplate(template), (ok, data, error) -> run(() -> {
             if (attempt != generation) return;
             if (ok) {
@@ -404,6 +412,11 @@ public final class BatteryPlugin implements KioskPlugin {
         if (!force && signature.equals(lastSignature)) return;
         lastSignature = signature;
         host.publishCardData(DATA_KEY, data);
+    }
+
+    private String notesStatus() {
+        if (!useNotes) return "";
+        return notesFound ? " \u00b7 using Battery Notes" : " \u00b7 Battery Notes not found";
     }
 
     private static String statusLine(Map<String, Object> data) {

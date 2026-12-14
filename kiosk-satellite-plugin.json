@@ -4,7 +4,7 @@
   "id": "ks-battery-card",
   "name": "Battery card",
   "icon": "icon.png",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "minAndroidSdk": 24,
   "minAppVersion": "2026.12.10",
   "entryClass": "dimatx.ksbattery.BatteryPlugin",
@@ -30,6 +30,13 @@
       "title": "Ignore label",
       "default": "battery_ignore",
       "description": "Batteries whose device or entity has this Home Assistant label are left out."
+    },
+    {
+      "key": "battery_notes",
+      "type": "boolean",
+      "title": "Use Battery Notes",
+      "default": true,
+      "description": "Uses its battery entities and rechargeable flag, and a battery's Battery Notes low threshold when it is higher than the card's Low. Has no effect unless Battery Notes is installed."
     }
   ],
   "dashboard": {
@@ -75,12 +82,6 @@
             "max": 50,
             "step": 5,
             "default": 10
-          },
-          {
-            "key": "use_device_thresholds",
-            "type": "switch",
-            "name": "Battery Notes thresholds, if installed",
-            "default": true
           },
           {
             "key": "healthy_background",

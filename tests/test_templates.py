@@ -23,7 +23,7 @@ class TemplatesTest(unittest.TestCase):
             self.assertNotIn("shymoose", text)
 
         lets = summary["let"]
-        for key in ("d", "state", "stale", "total", "rows", "low", "critical", "use_device",
+        for key in ("d", "state", "stale", "total", "rows", "low", "critical",
                     "show_unknown", "crit", "lows", "unknown_rows", "n_crit", "n_low",
                     "n_unknown", "healthy", "affected", "color", "on_fill", "on_green",
                     "fill_color", "icon_color", "disc_fill", "primary_color", "secondary_color",

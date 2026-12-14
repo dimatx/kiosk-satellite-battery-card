@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0
+
+- New plugin setting **Use Battery Notes** (on by default) controls everything the card takes from Battery Notes: its battery entities, its per-battery low thresholds and its rechargeable flag. Turned off, Battery Notes is ignored entirely and each device's own battery sensor is read. It has no effect without Battery Notes; the plugin's status line says whether Battery Notes was found.
+- The per-card **Battery Notes thresholds, if installed** switch is replaced by that plugin setting.
+- Test downloads retry and fall back to a Maven Central mirror, so a rate-limited CI runner no longer fails a release.
+
 ## 0.2.1
 
 - Battery Notes is optional, and the settings now say so: **Leave out rechargeable devices** (phones, tablets, cars and other devices with a charging sensor, plus devices Battery Notes marks as rechargeable) and **Battery Notes thresholds, if installed**. The README describes Battery Notes as an optional extra. No behavior changes.

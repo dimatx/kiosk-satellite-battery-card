@@ -120,8 +120,8 @@ test("a live binary that reads off is healthy", () => {
 test("the card's own Low applies unless the battery has a higher threshold", () => {
   const device = { ...ok, rows: [row("Kitchen", 22, { low_threshold: 30 })] };
   assert.equal(card(device).n_low, 1);
-  assert.equal(card(device, { use_device_thresholds: false }).n_low, 0);
-  assert.equal(card(device, { use_device_thresholds: false }).healthy, true);
+  // Without a published threshold (Battery Notes off or absent), the card's Low applies.
+  assert.equal(card({ ...ok, rows: [row("Kitchen", 22)] }).n_low, 0);
   // A device threshold never raises Critical.
   const deep = { ...ok, rows: [row("Kitchen", 8, { low_threshold: 30 })] };
   assert.equal(card(deep).n_crit, 1);
@@ -300,8 +300,6 @@ test("a Battery Notes threshold only raises Low", () => {
   assert.equal(card({ ...ok, rows: [bn("Kitchen", 15, 10)] }).n_low, 1);
   // Device threshold 30 raises Low for that battery: 25% is low.
   assert.equal(card({ ...ok, rows: [bn("Hall", 25, 30)] }).n_low, 1);
-  // With the setting off, the device threshold is ignored.
-  assert.equal(card({ ...ok, rows: [bn("Hall", 25, 30)] }, { use_device_thresholds: false }).n_low, 0);
 });
 
 test("the popup draws at most 50 rows per group", () => {

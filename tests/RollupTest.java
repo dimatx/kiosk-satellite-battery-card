@@ -204,7 +204,7 @@ public final class RollupTest {
     }
 
     private static void watchNamesEveryEntity() {
-        String template = Providers.watch(Arrays.asList("sensor.a", "binary_sensor.b"));
+        String template = Providers.watch(Arrays.asList("sensor.a", "binary_sensor.b"), true);
         if (!template.contains("['sensor.a','binary_sensor.b']")) fail("watch ids: " + template);
         if (!template.contains("{% set st = states[id] %}")) fail("watch lost the existence guard");
         if (template.contains("in states")) fail("`in states` is false for every entity");
@@ -214,17 +214,25 @@ public final class RollupTest {
     }
 
     private static void discoverySkipsMirrorsPhonesAndRechargeables() {
-        String strict = Providers.discovery(true, "battery_ignore");
+        String strict = Providers.discovery(true, "battery_ignore", true);
         for (String needed : Arrays.asList("device_class == 'battery'", "integration_entities('battery_notes')",
                 "integration_entities('mobile_app')", "entry_type') == 'service'", "is_hidden_entity",
                 "label_entities('battery_ignore')", "label_devices('battery_ignore')",
                 "'battery_charging'", "did in ns.recharge", "rejectattr('1', 'in', ns.numeric)", "to_json")) {
             if (!strict.contains(needed)) fail("discovery is missing " + needed);
         }
-        String relaxed = Providers.discovery(false, "battery_ignore");
+        String relaxed = Providers.discovery(false, "battery_ignore", true);
         if (relaxed.contains("did in ns.recharge")) fail("discovery still filters rechargeables when the setting is off");
         if (!relaxed.contains("integration_entities('mobile_app')")) fail("phones are not left out");
-        if (Providers.discovery(true, "").contains("label_entities(")) fail("an empty ignore label still filters");
+        if (Providers.discovery(true, "", true).contains("label_entities(")) fail("an empty ignore label still filters");
+        // Battery Notes off: its entities are left out entirely and its thresholds are not read.
+        String noNotes = Providers.discovery(true, "battery_ignore", false);
+        if (!noNotes.contains(" or note ")) fail("Battery Notes entities are not left out when the switch is off");
+        if (!noNotes.contains("{% elif false and")) fail("Battery Notes mirrors are still used when the switch is off");
+        if (!strict.contains("notes=(notes | count > 0)")) fail("discovery does not report whether Battery Notes is installed");
+        if (Providers.watch(Arrays.asList("sensor.a"), false).contains("battery_low_threshold")) {
+            fail("thresholds are read with Battery Notes off");
+        }
         check("label id", "battery_ignore", Providers.labelId(" Battery_Ignore! "));
         check("label id injection", "xorx", Providers.labelId("x') or ('x"));
     }
