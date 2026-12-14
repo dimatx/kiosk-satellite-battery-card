@@ -1,6 +1,9 @@
 {
   "type": "box",
-  "padding": [12, 16],
+  "padding": [
+    12,
+    16
+  ],
   "radius": "=size.radius",
   "let": {
     "d": "=data.battery",
@@ -15,14 +18,14 @@
     "overflow": "=num(d.rows_overflow ?? 0) ?? 0",
     "tick": "=now.minute",
     "crit": "=filter(rows, r => num(r.level) != null && num(r.level) <= critical)",
-    "lows": "=filter(rows, r => r.kind == 'b' && r.state == 'on' || (num(r.level) != null && num(r.level) > critical && num(r.level) <= (use_device && num(r.low_threshold) != null ? num(r.low_threshold) : low)))",
+    "lows": "=filter(rows, r => r.kind == 'b' && r.state == 'on' || (num(r.level) != null && num(r.level) > critical && num(r.level) <= (use_device && num(r.low_threshold) != null ? max(low, num(r.low_threshold)) : low)))",
     "unknown_rows": "=show_unknown ? filter(rows, r => (r.missing ?? false) || (r.kind == 'b' ? (r.state != 'on' && r.state != 'off') : num(r.level) == null)) : []",
     "n_crit": "=len(crit)",
     "n_low": "=len(lows)",
     "n_unknown": "=len(unknown_rows)",
     "n_ok": "=max(0, total - n_crit - n_low - n_unknown)",
     "all_ok": "=state == 'ready' && !stale && n_crit == 0 && n_low == 0 && n_unknown == 0",
-    "counts": "=join(filter([state == 'ready' ? str(n_ok) + ' OK' : '', n_low > 0 ? str(n_low) + ' low' : '', n_crit > 0 ? str(n_crit) + ' critical' : '', n_unknown > 0 ? str(n_unknown) + ' unknown' : ''], s => s != ''), ' · ')"
+    "counts": "=join(filter([n_crit > 0 ? str(n_crit) + ' critical' : '', n_low > 0 ? str(n_low) + ' low' : '', n_unknown > 0 ? str(n_unknown) + ' unknown' : '', state == 'ready' ? str(n_ok) + ' OK' : ''], s => s != ''), ' · ')"
   },
   "child": {
     "type": "column",
@@ -32,7 +35,10 @@
       {
         "type": "box",
         "visible": "=stale",
-        "padding": [12, 14],
+        "padding": [
+          12,
+          14
+        ],
         "radius": "=size.radius",
         "fill": "=skin.box",
         "child": {
@@ -70,7 +76,10 @@
       {
         "type": "box",
         "visible": "=all_ok",
-        "padding": [12, 14],
+        "padding": [
+          12,
+          14
+        ],
         "radius": "=size.radius",
         "fill": "=skin.box",
         "child": {
@@ -117,13 +126,16 @@
           },
           {
             "type": "repeat",
-            "items": "=crit",
+            "items": "=slice(crit, 0, 50)",
             "as": "battery",
             "direction": "column",
             "gap": 8,
             "template": {
               "type": "box",
-              "padding": [12, 14],
+              "padding": [
+                12,
+                14
+              ],
               "radius": "=size.radius",
               "fill": "=skin.box",
               "tap": {
@@ -177,6 +189,13 @@
                 ]
               }
             }
+          },
+          {
+            "type": "text",
+            "text": "='+' + str(len(crit) - 50) + ' more'",
+            "visible": "=len(crit) > 50",
+            "size": "=size.state",
+            "color": "=skin.muted"
           }
         ]
       },
@@ -195,13 +214,16 @@
           },
           {
             "type": "repeat",
-            "items": "=lows",
+            "items": "=slice(lows, 0, 50)",
             "as": "battery",
             "direction": "column",
             "gap": 8,
             "template": {
               "type": "box",
-              "padding": [12, 14],
+              "padding": [
+                12,
+                14
+              ],
               "radius": "=size.radius",
               "fill": "=skin.box",
               "tap": {
@@ -256,6 +278,13 @@
                 ]
               }
             }
+          },
+          {
+            "type": "text",
+            "text": "='+' + str(len(lows) - 50) + ' more'",
+            "visible": "=len(lows) > 50",
+            "size": "=size.state",
+            "color": "=skin.muted"
           }
         ]
       },
@@ -274,13 +303,16 @@
           },
           {
             "type": "repeat",
-            "items": "=unknown_rows",
+            "items": "=slice(unknown_rows, 0, 50)",
             "as": "battery",
             "direction": "column",
             "gap": 8,
             "template": {
               "type": "box",
-              "padding": [12, 14],
+              "padding": [
+                12,
+                14
+              ],
               "radius": "=size.radius",
               "fill": "=skin.box",
               "tap": {
@@ -300,12 +332,12 @@
                     "width": 36,
                     "height": 36,
                     "radius": 999,
-                    "fill": "=alpha('#9e9e9e', 0.18)",
+                    "fill": "=alpha('#ffb300', 0.18)",
                     "child": {
                       "type": "icon",
                       "icon": "mdi:battery-unknown",
                       "size": 22,
-                      "color": "#9e9e9e"
+                      "color": "#ffb300"
                     }
                   },
                   {
@@ -333,6 +365,13 @@
                 ]
               }
             }
+          },
+          {
+            "type": "text",
+            "text": "='+' + str(len(unknown_rows) - 50) + ' more'",
+            "visible": "=len(unknown_rows) > 50",
+            "size": "=size.state",
+            "color": "=skin.muted"
           }
         ]
       },

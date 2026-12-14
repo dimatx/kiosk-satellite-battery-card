@@ -11,8 +11,9 @@ no history). Numbers here continue that list.
 Last checked on 2026-12-13 against SDK `1985825` and Kiosk Satellite 2026.12.15: all gaps below
 are open.
 
-Most impact first: 11 decided the plugin's whole subscription design, and 12 cost the most
-debugging time.
+Gap 11 decided the plugin's subscription design. The Home Assistant behaviors the card works
+around are listed separately below: they are not Kiosk Satellite SDK gaps and should not be filed
+there.
 
 ## 11. Per-entity subscriptions stop at 16 entities (2026-12-13)
 
@@ -24,33 +25,19 @@ already do that with less traffic") and instead watches one `render_template` ov
 discovered first. Say in the guide which size of entity set each option is for, and what
 `maxEntities` does when it is exceeded.
 
-## 12. A template re-renders for every entity it read, not every entity it shows (2026-12-13)
+## Home Assistant behaviors this card works around (not SDK gaps)
 
-**Behavior gap.** `event.listeners` names every entity a template touched, and any of them
-re-renders it. Enumerating a device class means touching every battery in the house, so an
-enumerating template cannot also be the long-lived watch: it would re-render on unrelated entities
-and send a full row list each time. This plugin runs discovery as a short-lived subscription,
-ends it as soon as the entity IDs are known, and watches a template that reads only those
-entities. A way to subscribe to a subset of what a template read, or a documented two-step
-pattern, would keep one subscription doing both.
-
-Related: the listener set is what counts toward the 30 KB event limit (Uptime gap 4), so a
-template over a large integration can fail to subscribe at all.
-
-## 13. `entity_id in states` is false for every entity (2026-12-13)
-
-**Behavior gap; silent.** The documented way to ask whether an entity exists is not documented,
-and the obvious one is wrong: `States.__contains__` iterates `State` objects, so `'sensor.x' in
-states` is false even when the sensor exists. `states['sensor.x']` correctly returns `None` for a
-missing entity, but reading any attribute off that `None` raises, and the error text does not
-mention containment. A template that guards with `in states` silently drops every row. Either
-support string containment or document `states[id] is not none` as the existence check.
-
-## 14. Registry changes arrive one event at a time, with no end of burst (2026-12-13)
-
-**Feature request.** Adding a device in Home Assistant emits an `entity_registry_updated` event per
-entity and a `device_registry_updated` per device, with nothing marking the batch finished. A
-plugin that rediscovers on registry changes has to guess, and this one waits ten seconds after the
-first event of a burst. A debounced subscription, a batch-complete event, or a documented
-"relist after this" signal would let plugins react promptly without guessing. Battery Notes
-installing a device, or a Zigbee interview finishing, is exactly this case.
+- **A template re-renders for every entity it read.** Enumerating a device class reads every
+  battery (and Home Assistant listens to the whole domain), so the enumerating template cannot also
+  be the long-lived watch. The plugin runs discovery as a short-lived subscription, takes its first
+  render, ends it, and watches a second template that names only the discovered entities.
+- **Checking that an entity exists.** `'sensor.x' in states` is not a supported test in Home
+  Assistant templates; use `states['sensor.x']` (None when missing) or `has_value('sensor.x')`.
+- **Registry changes arrive one event per entity or device**, with nothing marking the end of a
+  batch, so the plugin waits ten seconds after the first `entity_registry_updated` or
+  `device_registry_updated` of a burst before discovering again.
+- **Not every `battery` entity is a battery to replace.** Summary sensors (for example Entity
+  Availability's "any low battery"), template sensors and composite trackers also use the battery
+  device class. The card only counts entities of a physical device: no device, or a service
+  device, is left out. Rechargeable devices are recognized by Battery Notes' battery type or by a
+  charging entity on the same device; anything else can be hidden with the ignore label.

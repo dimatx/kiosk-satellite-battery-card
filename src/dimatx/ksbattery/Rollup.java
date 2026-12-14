@@ -24,8 +24,11 @@ import org.json.JSONObject;
 final class Rollup {
     private Rollup() {}
 
-    /** How many rows the popup can draw at once. */
-    static final int MAX_ROWS = 50;
+    /**
+     * The most rows published. Cards count low, critical and unknown batteries from these rows, so
+     * the cap is far above what a home has at or below 50%; the popup itself draws 50.
+     */
+    static final int MAX_ROWS = 400;
 
     /** The highest Low a card setting can select. */
     private static final double MAX_SELECTABLE_LOW = 50;

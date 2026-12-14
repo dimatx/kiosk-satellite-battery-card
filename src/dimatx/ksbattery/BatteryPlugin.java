@@ -57,6 +57,7 @@ public final class BatteryPlugin implements KioskPlugin {
     private volatile boolean stopped;
 
     private boolean skipRechargeable = true;
+    private String ignoreLabel = "battery_ignore";
     private String discoveryJson;
     private List<String> ids = new ArrayList<>();
     private boolean discovering;
@@ -176,6 +177,9 @@ public final class BatteryPlugin implements KioskPlugin {
     }
 
     private void handleDiscovery(Object event) throws Exception {
+        // A domain-wide template can render again before the unsubscribe lands; only the first
+        // render of the current discovery counts.
+        if (!discovering) return;
         String error = TemplateEvents.error(event);
         if (error != null) {
             host.status("Battery: discovery template error: " + error, true);
@@ -240,13 +244,16 @@ public final class BatteryPlugin implements KioskPlugin {
     private boolean applySettings(Map<String, Object> settings) {
         if (settings == null) return false;
         boolean before = skipRechargeable;
+        String beforeLabel = ignoreLabel;
+        Object label = settings.get("ignore_label");
+        if (label != null) ignoreLabel = Providers.labelId(String.valueOf(label));
         Object value = settings.get("rechargeables");
         if (value instanceof Boolean) {
             skipRechargeable = (Boolean) value;
         } else if (value != null) {
             skipRechargeable = Boolean.parseBoolean(String.valueOf(value));
         }
-        return skipRechargeable != before;
+        return skipRechargeable != before || !ignoreLabel.equals(beforeLabel);
     }
 
     /**
@@ -319,7 +326,7 @@ public final class BatteryPlugin implements KioskPlugin {
         pendingEvent = null;
         host.haUnsubscribe(WATCH_KEY);
         final int attempt = ++generation;
-        String template = Providers.discovery(skipRechargeable);
+        String template = Providers.discovery(skipRechargeable, ignoreLabel);
         host.haSubscribe(DISCOVERY_KEY, renderTemplate(template), (ok, data, error) -> run(() -> {
             if (attempt != generation) return;
             if (ok) {

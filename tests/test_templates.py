@@ -46,9 +46,9 @@ class TemplatesTest(unittest.TestCase):
         popup = self.load("battery-details.json")
         # The file keeps its Java-side sources ASCII, so JSON escapes the middot; compare decoded text.
         text = json.dumps(popup, ensure_ascii=False)
-        self.assertIn('"items": "=crit"', text)
-        self.assertIn('"items": "=lows"', text)
-        self.assertIn('"items": "=unknown_rows"', text)
+        self.assertIn('"items": "=slice(crit, 0, 50)"', text)
+        self.assertIn('"items": "=slice(lows, 0, 50)"', text)
+        self.assertIn('"items": "=slice(unknown_rows, 0, 50)"', text)
         self.assertIn("more-info", text)
         self.assertIn("All batteries OK", text)
         for header in ("'Critical · '", "'Low · '", "'Unknown · '"):

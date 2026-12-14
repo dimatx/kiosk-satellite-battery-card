@@ -11,8 +11,8 @@ import java.util.List;
  * {@code n} for a numeric level sensor, {@code b} for a binary low sensor. Battery Notes adds a
  * {@code battery_low_threshold} attribute to its own mirror sensor ({@code <device>_battery_plus})
  * on the same device as the original reading; the mirror carries the threshold for the card, so
- * the original reading on that device is skipped instead of appearing twice. The mirror's low
- * binary is skipped too, and rechargeables and phones can be left out.
+ * the original reading on that device is skipped instead of appearing twice. See
+ * {@link #discovery} for what else is left out.
  *
  * <p>The watch template names the discovered entities explicitly and renders one row per entity
  * that still exists: {@code [entity_id, level_or_null, state, low_threshold_or_null, since_ms]}.
@@ -26,56 +26,92 @@ import java.util.List;
 final class Providers {
     private Providers() {}
 
-    /** Friendly-name suffixes Battery Notes and integrations append; longest first. */
+    /** Friendly-name suffixes integrations and Battery Notes append, matched case-insensitively. */
     private static final String[] NAME_SUFFIXES = {
-        " Battery+", " Battery level", " Battery status", " Battery type", " Battery low", " Battery"
+        " battery+", " battery level", " battery status", " battery state", " battery charge", " battery low", " battery"
     };
 
     /** The suffix strip, one sequential assignment per suffix (Jinja scopes a loop's variables). */
     private static String stripName() {
         StringBuilder out = new StringBuilder();
         for (String suffix : NAME_SUFFIXES) {
-            out.append("{% if name.endswith('").append(suffix).append("') %}")
-                .append("{% set name = name.removesuffix('").append(suffix).append("') %}")
-                .append("{% endif %}");
+            out.append("{% if name | lower is match('.*").append(suffix.replace("+", "\\+"))
+                .append("$') %}{% set name = name[:(name | length) - ").append(suffix.length())
+                .append("] %}{% endif %}");
         }
         return out.toString();
     }
 
+    /** Keeps only the label characters Home Assistant allows in a label ID. */
+    static String labelId(String label) {
+        if (label == null) return "";
+        return label.trim().toLowerCase(java.util.Locale.US).replaceAll("[^a-z0-9_]", "");
+    }
+
     /**
-     * Discovery: every numeric battery sensor and binary battery sensor, in one render.
+     * Discovery: every battery that belongs to a physical device, in one render.
      *
-     * @param skipRechargeable whether readings Battery Notes marks as rechargeable are left out
+     * <p>Left out: entities without a device and entities of service devices (template sensors,
+     * composite trackers and summaries such as Entity Availability's "any low battery"), hidden
+     * entities, phones (the companion app), Battery Notes' own low binaries, and anything carrying
+     * the ignore label on the entity or its device. With {@code skipRechargeable}, a device Battery
+     * Notes marks as rechargeable, or one with a charging entity (tablets, cars, vacuums), is left
+     * out too.
      */
-    static String discovery(boolean skipRechargeable) {
-        String skip = skipRechargeable
-            ? "(state_attr(id,'battery_type') or '') | lower == 'rechargeable'"
-            : "false";
-        return "{% set ns = namespace(rows=[], mirrors=[]) %}"
+    static String discovery(boolean skipRechargeable, String ignoreLabel) {
+        String label = labelId(ignoreLabel);
+        return "{% set ns = namespace(rows=[], mirrors=[], recharge=[], found=[], numeric=[]) %}"
             + "{% set all = (states.sensor | list) + (states.binary_sensor | list) %}"
             + "{% set mobiles = integration_entities('mobile_app') %}"
-            // First pass: the devices whose Battery Notes mirror already carries the reading.
-            + "{% for s in all if s.attributes.device_class == 'battery' %}"
+            + "{% set notes = integration_entities('battery_notes') %}"
+            + "{% set ignored = " + (label.isEmpty() ? "[]" : "label_entities('" + label + "')") + " %}"
+            + "{% set ignored_devices = " + (label.isEmpty() ? "[]" : "label_devices('" + label + "')") + " %}"
+            // First pass: devices whose Battery Notes mirror carries the reading, and rechargeables.
+            + "{% for s in all if s.attributes.device_class in ['battery', 'battery_charging'] %}"
             + "{% set did = device_id(s.entity_id) %}"
-            + "{% if did and state_attr(s.entity_id,'battery_low_threshold') is not none %}"
+            + "{% if did %}"
+            + "{% if s.attributes.device_class == 'battery_charging' %}{% set ns.recharge = ns.recharge + [did] %}"
+            + "{% elif s.entity_id in notes and s.entity_id.startswith('sensor.') %}"
             + "{% set ns.mirrors = ns.mirrors + [did] %}"
+            + "{% if (s.attributes.battery_type or '') | lower == 'rechargeable' %}{% set ns.recharge = ns.recharge + [did] %}{% endif %}"
+            + "{% endif %}"
             + "{% endif %}"
             + "{% endfor %}"
-            // Second pass: one row per reading that is not a duplicate, phone or rechargeable.
-            + "{% for s in all %}"
+            // Second pass: the real batteries, and the devices that report a percentage.
+            + "{% for s in all if s.attributes.device_class == 'battery' %}"
             + "{% set id = s.entity_id %}"
-            + "{% if s.attributes.device_class == 'battery' %}"
             + "{% set did = device_id(id) %}"
-            + "{% set mirror = state_attr(id,'battery_low_threshold') is not none %}"
-            + "{% set skip = (did and did in ns.mirrors and not mirror)"
-            + " or id in mobiles or id.endswith('_battery_plus_low') or " + skip + " %}"
+            + "{% set note = id in notes %}"
+            + "{% set skip = not did or device_attr(did, 'entry_type') == 'service'"
+            + " or is_hidden_entity(id) or id in mobiles or id in ignored or did in ignored_devices"
+            + " or (note and id.startswith('binary_sensor.'))"
+            + " or (did in ns.mirrors and not note)"
+            + (skipRechargeable
+                ? " or did in ns.recharge or device_entities(did) | select('match', '.*_(charging|charger)$') | list | count > 0"
+                : "")
+            + " %}"
             + "{% if not skip %}"
-            + "{% set name = state_attr(id,'friendly_name') or '' %}"
+            + "{% set ns.found = ns.found + [[id, did, s.name or '']] %}"
+            + "{% if id.startswith('sensor.') %}{% set ns.numeric = ns.numeric + [did] %}{% endif %}"
+            + "{% endif %}"
+            + "{% endfor %}"
+            // Third pass: a binary low sensor only where the device has no percentage; named after
+            // the device when it is the device's only battery.
+            + "{% set kept = ns.found | rejectattr('0', 'match', 'binary_sensor[.]') | list"
+            + " + (ns.found | selectattr('0', 'match', 'binary_sensor[.]') | rejectattr('1', 'in', ns.numeric) | list) %}"
+            + "{% for f in kept %}"
+            + "{% set id = f[0] %}{% set did = f[1] %}"
+            + "{% set device = device_attr(did, 'name_by_user') or device_attr(did, 'name') or '' %}"
+            + "{% if device != '' and kept | selectattr('1', 'eq', did) | list | count == 1 %}"
+            + "{% set name = device %}"
+            + "{% else %}"
+            + "{% set name = f[2] %}"
             + stripName()
-            + "{% if name == '' %}{% set name = (device_attr(did,'name') if did else '') or id %}{% endif %}"
+            + "{% if device != '' and (name | lower).startswith(device | lower ~ ' ') and name | length > device | length + 1 %}"
+            + "{% set name = device ~ ' \\u00b7 ' ~ name[(device | length) + 1:] %}{% endif %}"
+            + "{% if name == '' %}{% set name = device or id %}{% endif %}"
+            + "{% endif %}"
             + "{% set ns.rows = ns.rows + [[id, name, 'b' if id.startswith('binary_sensor.') else 'n']] %}"
-            + "{% endif %}"
-            + "{% endif %}"
             + "{% endfor %}"
             + "{{ dict(rows=ns.rows) | to_json }}";
     }

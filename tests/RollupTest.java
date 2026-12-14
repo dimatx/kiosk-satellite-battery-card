@@ -136,8 +136,9 @@ public final class RollupTest {
         Map<String, Object> data = Rollup.build(discovered(names.toArray(new String[0])),
             watched(watch.toArray(new String[0])));
         List<Map<String, Object>> rows = (List<Map<String, Object>>) data.get("rows");
-        check("capped", Rollup.MAX_ROWS, rows.size());
-        check("overflow", 10, data.get("rows_overflow"));
+        // Every battery at or below 50% is published; cards count from these rows.
+        check("all published", 60, rows.size());
+        check("no overflow", 0, data.get("rows_overflow"));
         check("lowest first", 0.0, rows.get(0).get("level"));
         double previous = -1;
         for (Map<String, Object> row : rows) {
@@ -213,19 +214,19 @@ public final class RollupTest {
     }
 
     private static void discoverySkipsMirrorsPhonesAndRechargeables() {
-        String strict = Providers.discovery(true);
-        for (String needed : Arrays.asList("device_class == 'battery'", "battery_low_threshold",
-                "integration_entities('mobile_app')", "_battery_plus_low", "rechargeable",
-                "removesuffix", "to_json")) {
+        String strict = Providers.discovery(true, "battery_ignore");
+        for (String needed : Arrays.asList("device_class == 'battery'", "integration_entities('battery_notes')",
+                "integration_entities('mobile_app')", "entry_type') == 'service'", "is_hidden_entity",
+                "label_entities('battery_ignore')", "label_devices('battery_ignore')",
+                "'battery_charging'", "did in ns.recharge", "rejectattr('1', 'in', ns.numeric)", "to_json")) {
             if (!strict.contains(needed)) fail("discovery is missing " + needed);
         }
-        if (Providers.discovery(false).contains("rechargeable")) {
-            fail("discovery still filters rechargeables when the setting is off");
-        }
-        // Phones are left out either way.
-        if (!Providers.discovery(false).contains("integration_entities('mobile_app')")) {
-            fail("phones are not left out");
-        }
+        String relaxed = Providers.discovery(false, "battery_ignore");
+        if (relaxed.contains("did in ns.recharge")) fail("discovery still filters rechargeables when the setting is off");
+        if (!relaxed.contains("integration_entities('mobile_app')")) fail("phones are not left out");
+        if (Providers.discovery(true, "").contains("label_entities(")) fail("an empty ignore label still filters");
+        check("label id", "battery_ignore", Providers.labelId(" Battery_Ignore! "));
+        check("label id injection", "xorx", Providers.labelId("x') or ('x"));
     }
 
     private static int count(List<Map<String, Object>> rows, String name) {

@@ -84,7 +84,7 @@ test("healthy is the native green in a tinted disc, no card fill", () => {
   assert.equal(evaluate(summary.fill, c), null);
 });
 
-test("critical is red, low is amber, unknown is gray", () => {
+test("critical is red; low and unknown are amber", () => {
   const c = card(critical);
   assert.equal(c.color, "#ef5350");
   assert.equal(c.n_crit, 1);
@@ -94,11 +94,12 @@ test("critical is red, low is amber, unknown is gray", () => {
   assert.equal(l.color, "#ffb300");
   assert.equal(l.n_low, 1);
   assert.equal(l.status_text, "Kitchen");
-  // A battery that reports nothing is neither a warning nor all clear, so it takes the neutral gray.
-  assert.equal(card(unknown).color, "#9e9e9e");
+  // A battery that stopped reporting needs a look, like the Uptime card's unknown: amber.
+  assert.equal(card(unknown).color, "#ffb300");
   assert.equal(card(unknown).n_unknown, 1);
   assert.equal(card(unknown).verdict, "1 unknown");
-  assert.equal(card({ ...ok, rows: [row("Kitchen", 15), row("Hall", 5)] }).verdict, "1 critical · 1 low");
+  // Small cards name only the most serious group; the popup header has the full counts.
+  assert.equal(card({ ...ok, rows: [row("Kitchen", 15), row("Hall", 5)] }).verdict, "1 critical");
 });
 
 test("critical outranks low and a binary is never critical", () => {
@@ -140,10 +141,10 @@ test("unknown can be left out of the count", () => {
   assert.equal(card(unknown, { show_unknown: false }).healthy, true);
 });
 
-test("no batteries is gray, never all-clear", () => {
+test("no batteries is amber, never all-clear", () => {
   const c = card({ state: "empty", stale: false, total: 0, rows: [] });
   assert.equal(c.healthy, false);
-  assert.equal(c.color, "#9e9e9e");
+  assert.equal(c.color, "#ffb300");
   assert.equal(c.status_text, "No batteries found");
 });
 
@@ -193,10 +194,10 @@ test("layouts by size", () => {
   // One column is an icon-only tile, centred like the tall layout.
   assert.equal(card(ok, { columns: 1, rows: 2 }).tiny, true);
   assert.equal(card(ok, { columns: 1, rows: 2 }).vertical, true);
-  // Two columns still says what it is: icon, title and one line of status.
-  assert.equal(card(ok, { columns: 2, rows: 2 }).tiny, false);
-  assert.equal(card(ok, { columns: 2, rows: 2 }).vertical, false);
-  assert.equal(card(ok, { columns: 2, rows: 3 }).vertical, true);
+  // Two columns is icon-only too, as on the Uptime card: there is no room for text.
+  assert.equal(card(ok, { columns: 2, rows: 2 }).tiny, true);
+  assert.equal(card(ok, { columns: 3, rows: 2 }).tiny, false);
+  assert.equal(card(ok, { columns: 3, rows: 3 }).vertical, true);
   assert.equal(card(ok, { columns: 4, rows: 3 }).vertical, true);
   assert.equal(card(ok, { columns: 12, rows: 2 }).wide, true);
   assert.equal(card(ok, { columns: 4, rows: 3 }).wide, false);
@@ -208,7 +209,7 @@ test("names are listed on wide cards only, capped by the line count", () => {
   assert.deepEqual(c.names, ["Garage", "Hallway", "Kitchen", "Cellar"]);
   assert.equal(c.status_text, "Garage, Hallway, Kitchen, Cellar");
   assert.deepEqual(card(many, { columns: 4, rows: 3 }).names, []);
-  assert.equal(card(many, { columns: 4, rows: 3 }).status_text, "1 critical · 3 low");
+  assert.equal(card(many, { columns: 4, rows: 3 }).status_text, "1 critical");
 });
 
 // The popup shares the same data and thresholds.
@@ -217,7 +218,7 @@ function popupScope(battery, config = {}) {
   return lets(popup, { ...helpers, data: { battery }, config, size, skin, now: { minute: 5 } });
 }
 
-test("popup header counts every battery, OK first", () => {
+test("popup header counts every battery, most serious first", () => {
   const rows = [
     row("Garage", 5),
     row("Hallway", 15), row("Kitchen", 18), row("Cellar", 19),
@@ -225,9 +226,9 @@ test("popup header counts every battery, OK first", () => {
     { ...row("Shed", 0), missing: true, level: undefined, state: "" },
   ];
   const scope = popupScope({ ...ok, total: 124, rows });
-  assert.equal(scope.counts, "118 OK · 3 low · 1 critical · 2 unknown");
+  assert.equal(scope.counts, "1 critical · 3 low · 2 unknown · 118 OK");
   const header = popup.child.children.find((child) => child.let && child.let.header);
-  assert.equal(evaluate(header.text, lets(header, scope)), "118 OK · 3 low · 1 critical · 2 unknown");
+  assert.equal(evaluate(header.text, lets(header, scope)), "1 critical · 3 low · 2 unknown · 118 OK");
 });
 
 test("popup groups critical, low and unknown, with the right counts", () => {
@@ -240,7 +241,7 @@ test("popup groups critical, low and unknown, with the right counts", () => {
   const headers = popup.child.children
     .filter((child) => child.type === "column")
     .flatMap((child) => child.children)
-    .filter((child) => child.type === "text")
+    .filter((child) => child.type === "text" && (child.visible === undefined || evaluate(child.visible, scope)))
     .map((child) => evaluate(child.text, scope));
   assert.deepEqual(headers, ["Critical · 1", "Low · 1", "Unknown · 1"]);
 });
@@ -251,7 +252,7 @@ test("popup row shows the level, the age and opens the entity", () => {
   const block = popup.child.children
     .filter((child) => child.type === "column")
     .flatMap((child) => child.children)
-    .find((child) => child.type === "repeat" && child.items === "=crit");
+    .find((child) => child.type === "repeat" && child.items === "=slice(crit, 0, 50)");
   const template = block.template;
   const first = lets(template, { ...scope, battery: rows[0], minutes_until: () => -125 });
   assert.equal(evaluate(template.child.children[1].children[1].text, first), "5% for 2h");
@@ -265,7 +266,7 @@ test("popup row for a binary and for a missing battery explain themselves", () =
   const lowBlock = popup.child.children
     .filter((child) => child.type === "column")
     .flatMap((child) => child.children)
-    .find((child) => child.type === "repeat" && child.items === "=lows");
+    .find((child) => child.type === "repeat" && child.items === "=slice(lows, 0, 50)");
   const lowRow = lets(lowBlock.template, { ...scope, battery: binaryRow, minutes_until: () => -30 });
   assert.equal(evaluate(lowBlock.template.child.children[1].children[1].text, lowRow), "Reports low for 30m");
 
@@ -274,7 +275,7 @@ test("popup row for a binary and for a missing battery explain themselves", () =
   const unknownBlock = popup.child.children
     .filter((child) => child.type === "column")
     .flatMap((child) => child.children)
-    .find((child) => child.type === "repeat" && child.items === "=unknown_rows");
+    .find((child) => child.type === "repeat" && child.items === "=slice(unknown_rows, 0, 50)");
   const unknownRow = lets(unknownBlock.template, { ...missingScope, battery: missingRow });
   assert.equal(evaluate(unknownBlock.template.child.children[1].children[1].text, unknownRow),
     "Not reporting to Home Assistant");
@@ -291,4 +292,20 @@ test("popup never claims all-clear when nothing was found or Home Assistant is g
   assert.equal(popupScope({ state: "empty", stale: false, total: 0, rows: [] }).all_ok, false);
   assert.equal(popupScope({ ...ok, stale: true }).all_ok, false);
   assert.equal(popupScope({ state: "connecting", stale: false, total: 0, rows: [] }).counts, "");
+});
+
+test("a Battery Notes threshold only raises Low", () => {
+  const bn = (name, level, threshold) => ({ ...row(name, level), low_threshold: threshold });
+  // Card Low 20, device threshold 10: a battery at 15% is still low.
+  assert.equal(card({ ...ok, rows: [bn("Kitchen", 15, 10)] }).n_low, 1);
+  // Device threshold 30 raises Low for that battery: 25% is low.
+  assert.equal(card({ ...ok, rows: [bn("Hall", 25, 30)] }).n_low, 1);
+  // With the setting off, the device threshold is ignored.
+  assert.equal(card({ ...ok, rows: [bn("Hall", 25, 30)] }, { use_device_thresholds: false }).n_low, 0);
+});
+
+test("the popup draws at most 50 rows per group", () => {
+  for (const g of ["crit", "lows", "unknown_rows"]) {
+    assert.ok(JSON.stringify(popup).includes(`=slice(${g}, 0, 50)`));
+  }
 });

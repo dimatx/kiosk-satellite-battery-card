@@ -42,7 +42,9 @@ class PackageTest(unittest.TestCase):
     def test_one_plugin_switch_and_no_groups(self):
         manifest = json.loads((ROOT / "kiosk-satellite-plugin.json").read_text(encoding="utf-8"))
         settings = {s["key"]: s for s in manifest["settings"]}
-        self.assertEqual(list(settings), ["rechargeables"])
+        self.assertEqual(list(settings), ["rechargeables", "ignore_label"])
+        self.assertEqual(settings["ignore_label"]["type"], "string")
+        self.assertEqual(settings["ignore_label"]["default"], "battery_ignore")
         self.assertEqual(settings["rechargeables"]["type"], "boolean")
         self.assertEqual(settings["rechargeables"]["title"], "Leave out rechargeables")
         self.assertEqual(settings["rechargeables"]["default"], True)

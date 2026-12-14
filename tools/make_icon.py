@@ -69,8 +69,13 @@ def main():
         [s(v) for v in cap], radius=s(2.5), outline=OUTLINE, width=s(3)
     )
 
-    # A filled level rash so the glyph reads as a battery, not a box.
+    # A filled level band so the glyph reads as a battery, not a box.
     rounded(draw, (cx - 9, cy - 6, cx + 9, cy + 16), 3.5, DISC)
+
+    # Outlined low battery on the right, as the family's right-hand glyphs are drawn.
+    draw.rounded_rectangle([s(v) for v in (150, 113, 186, 143)], radius=s(4), outline=OUTLINE, width=s(3))
+    rounded(draw, (187, 122, 192, 134), 1.5, OUTLINE)
+    rounded(draw, (156, 119, 163, 137), 1.5, OUTLINE)
 
     icon = image.resize((SIZE, SIZE), Image.LANCZOS).convert("RGBA")
     out = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets", "icon.png")
