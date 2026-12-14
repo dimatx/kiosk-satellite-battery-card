@@ -1,0 +1,89 @@
+# Battery card for Kiosk Satellite
+
+<p align="center">
+  <img src="docs/battery-readme-hero.png" width="800" alt="Battery cards in horizontal and vertical sizes: all batteries OK in green, one critical battery in red, and three low batteries in amber.">
+</p>
+
+A read-only card for **Kiosk Satellite 2026.12.10 or newer**. See which batteries need attention without opening another dashboard. The card finds every battery Home Assistant knows about on its own: there is no entity list to maintain.
+
+## Install and set up
+
+[![Install in Kiosk Satellite](https://kiosksatellite.com/img/badges/plugin-add.svg)](https://kiosksatellite.com/redirect/plugin/?repository=dimatx/kiosk-satellite-battery-card)
+
+1. Install using the button above, or paste `https://github.com/dimatx/kiosk-satellite-battery-card` into **Settings → Plugin Manager → Add plugin**, choose **Preview**, then **Trust and install**. Enable **Battery card** on each kiosk that will show the card.
+2. In the native dashboard editor, choose **Add card → Battery**. Optionally set a title, and adjust the card under **Size**. The card finds your batteries on its own; there is nothing else to set up.
+
+## What the card shows
+
+The card looks like the native tiles beside it: a battery icon in a tinted disc, the card's name, and a short status underneath.
+
+| Batteries | Icon | Status |
+| --- | --- | --- |
+| Every battery is fine | Green | `All batteries OK`, plus the number found on wide cards. |
+| Any battery is at or below **Critical** | Red | The affected batteries' names on wide cards, otherwise `1 critical · 2 low`. Critical wins over every other state. |
+| Any battery is at or below **Low** | Amber | Their names, or `2 low`. A Battery Notes threshold can raise **Low** for one battery. |
+| Any battery stopped reporting, or reports no level | Amber | Their names, or `1 unknown`. Turn this count off in the card settings. |
+| No batteries were found | Amber | `No batteries found`. Never shown as all-clear. |
+| Home Assistant is unreachable | Gray | `Home Assistant unreachable`. |
+
+The card colors only the icon by default, as the native tiles do. Two card settings choose how much of the card is colored, as on the Uptime and Door cards: **All batteries OK** (**Green icon only**, the default, or **Entire card green**) and **Low / critical / unknown** (**Colored icon only**, the default, or **Entire card colored**).
+
+Tap the card for the details: a header such as `118 OK · 3 low · 1 critical · 2 unknown`, then batteries grouped as **Critical**, **Low** and **Unknown**, each with its level or state and how long it has been that way. Tap a row for the battery's Home Assistant details. The popup lists up to 50 batteries and counts the rest.
+
+## Thresholds
+
+**Low** defaults to 20% and **Critical** to 10%, both adjustable per card from 5% to 50% in 5% steps. A battery that reports on its own (`on`/`off`) is only ever **Low**, never **Critical**.
+
+If [Battery Notes](https://github.com/andrew-codechimp/HA-Battery-Notes) is installed, each battery can carry its own low threshold. **Use each battery's own low threshold** (on by default) applies it when it is higher than the card's **Low**; **Critical** stays the card's. Turning it off makes every card's **Low** apply to every battery.
+
+## Which batteries are found
+
+A battery is any Home Assistant entity with the battery device class, either a percentage sensor or an on/off low-battery sensor. Battery Notes' own battery entities are used where they exist, so a device is never counted twice.
+
+**Leave out rechargeables** is a plugin setting, on by default: phones (the Home Assistant companion app) and devices Battery Notes marks as rechargeable are left out. It is a plugin setting, so every Battery card on a kiosk uses the same choice; each card keeps its own title, thresholds and appearance. New batteries appear at their next state change or within 15 minutes.
+
+## Lightweight by design
+
+- **Two subscriptions, only where they are needed.** One short-lived `render_template` finds the batteries; a second, over the entities it found, lets Home Assistant send a new rollup only when one of them changes. The plugin keeps them only while one of the kiosk's dashboards holds a Battery card, so a kiosk with the plugin on but no card costs Home Assistant nothing. They stay on while the card is out of sight, such as under the screensaver: idle, they cost almost nothing, and the card is current the moment the screen wakes.
+- **The rollup happens in Home Assistant.** The plugin asks for the batteries it needs, not their history, and never polls.
+- **Bursts settle first.** When many batteries change at once, the card waits for a one-second quiet period and shows only the final result.
+- **Small, unchanged data is not resent.** Only batteries that are not fine are sent, at most 50 rows, and the card redraws only when what it shows changes. Durations in the popup tick once a minute on the kiosk.
+
+## Layout options
+
+| Size | Shows |
+| --- | --- |
+| 1–2 columns | The icon only. |
+| Up to 6 columns | Icon, name and a one-line status. With 3 or more rows, the tile stacks vertically, centered. |
+| 7–12 columns | Icon, name and a status that lists affected batteries, two lines at 2 rows. |
+
+## Privacy
+
+The card uses the kiosk's existing Home Assistant connection, read-only: one `render_template` subscription lets Home Assistant find the batteries, and a second watches the ones it found. The plugin also reads whether the kiosk's dashboards hold a Battery card (the `host.read` permission). It handles no credentials, sends no data to third parties and never changes anything in Home Assistant.
+
+## Building and releasing
+
+For a local developer ZIP, run `python tools/build.py <path-to-this-repository>` from a checkout of the [Kiosk Satellite plugin SDK](https://github.com/jxlarrea/kiosk-satellite-plugins). With `KS_PLUGIN_SDK` set to that checkout, run the tests from this repository:
+
+```sh
+python tests/test_package.py
+python tests/test_templates.py
+python tests/test_rollup.py      # needs a JDK; downloads org.json once
+node --test tests/test_appearance.js
+```
+
+For repository installs, publish a stable GitHub release tagged `vX.Y.Z`. The **Release** workflow builds the tagged source, runs the tests and attaches the manifest, ZIP and SHA-256 checksum. Do not upload the assets by hand. Gaps found in the plugin SDK while building this card are in [docs/sdk-gaps.md](https://github.com/dimatx/kiosk-satellite-battery-card/blob/main/docs/sdk-gaps.md).
+
+See the [changelog](https://github.com/dimatx/kiosk-satellite-battery-card/blob/main/CHANGELOG.md) for release history. For help or bug reports, use [GitHub Issues](https://github.com/dimatx/kiosk-satellite-battery-card/issues).
+
+## More Kiosk Satellite plugins
+
+- [Uptime card](https://github.com/dimatx/kiosk-satellite-uptime-card): monitor and service status at a glance.
+- [Navigation bar](https://github.com/dimatx/kiosk-satellite-navbar): navigation for pages, menus and camera views.
+- [Action bar](https://github.com/dimatx/kiosk-satellite-action-bar): controls for lights, shades, locks and more.
+- [Leak card](https://github.com/dimatx/ks-leak-card): leak and battery status at a glance.
+- [Door card](https://github.com/dimatx/kiosk-satellite-door-card): door and lock status at a glance.
+
+## License
+
+MIT. See [LICENSE](https://github.com/dimatx/kiosk-satellite-battery-card/blob/main/LICENSE).

@@ -1,0 +1,348 @@
+{
+  "type": "box",
+  "padding": [12, 16],
+  "radius": "=size.radius",
+  "let": {
+    "d": "=data.battery",
+    "state": "=d.state ?? 'connecting'",
+    "stale": "=d.stale == true",
+    "total": "=num(d.total ?? 0) ?? 0",
+    "rows": "=d.rows ?? []",
+    "low": "=num(config.low ?? 20) ?? 20",
+    "critical": "=num(config.critical ?? 10) ?? 10",
+    "use_device": "=config.use_device_thresholds ?? true",
+    "show_unknown": "=config.show_unknown ?? true",
+    "overflow": "=num(d.rows_overflow ?? 0) ?? 0",
+    "tick": "=now.minute",
+    "crit": "=filter(rows, r => num(r.level) != null && num(r.level) <= critical)",
+    "lows": "=filter(rows, r => r.kind == 'b' && r.state == 'on' || (num(r.level) != null && num(r.level) > critical && num(r.level) <= (use_device && num(r.low_threshold) != null ? num(r.low_threshold) : low)))",
+    "unknown_rows": "=show_unknown ? filter(rows, r => (r.missing ?? false) || (r.kind == 'b' ? (r.state != 'on' && r.state != 'off') : num(r.level) == null)) : []",
+    "n_crit": "=len(crit)",
+    "n_low": "=len(lows)",
+    "n_unknown": "=len(unknown_rows)",
+    "n_ok": "=max(0, total - n_crit - n_low - n_unknown)",
+    "all_ok": "=state == 'ready' && !stale && n_crit == 0 && n_low == 0 && n_unknown == 0",
+    "counts": "=join(filter([state == 'ready' ? str(n_ok) + ' OK' : '', n_low > 0 ? str(n_low) + ' low' : '', n_crit > 0 ? str(n_crit) + ' critical' : '', n_unknown > 0 ? str(n_unknown) + ' unknown' : ''], s => s != ''), ' · ')"
+  },
+  "child": {
+    "type": "column",
+    "align": "stretch",
+    "gap": 10,
+    "children": [
+      {
+        "type": "box",
+        "visible": "=stale",
+        "padding": [12, 14],
+        "radius": "=size.radius",
+        "fill": "=skin.box",
+        "child": {
+          "type": "row",
+          "align": "center",
+          "gap": 12,
+          "children": [
+            {
+              "type": "icon",
+              "icon": "mdi:cloud-off-outline",
+              "size": 24,
+              "color": "=skin.muted"
+            },
+            {
+              "type": "text",
+              "text": "Home Assistant unreachable. Showing the last received levels.",
+              "flex": 1,
+              "size": "=size.state",
+              "max_lines": 2,
+              "color": "=skin.text"
+            }
+          ]
+        }
+      },
+      {
+        "type": "text",
+        "let": {
+          "header": "=stale ? '' : state == 'connecting' ? 'Loading batteries…' : state == 'empty' ? 'No batteries found. Add a battery-powered device in Home Assistant, or check that the plugin can read it.' : counts"
+        },
+        "text": "=header",
+        "visible": "=header != ''",
+        "size": "=size.state",
+        "color": "=skin.muted"
+      },
+      {
+        "type": "box",
+        "visible": "=all_ok",
+        "padding": [12, 14],
+        "radius": "=size.radius",
+        "fill": "=skin.box",
+        "child": {
+          "type": "row",
+          "align": "center",
+          "gap": 12,
+          "children": [
+            {
+              "type": "box",
+              "width": 36,
+              "height": 36,
+              "radius": 999,
+              "fill": "=alpha('#4caf50', 0.18)",
+              "child": {
+                "type": "icon",
+                "icon": "mdi:battery-heart-variant",
+                "size": 22,
+                "color": "#4caf50"
+              }
+            },
+            {
+              "type": "text",
+              "text": "All batteries OK",
+              "flex": 1,
+              "size": "=size.name",
+              "weight": "semibold",
+              "color": "=skin.text"
+            }
+          ]
+        }
+      },
+      {
+        "type": "column",
+        "visible": "=n_crit > 0",
+        "align": "stretch",
+        "gap": 8,
+        "children": [
+          {
+            "type": "text",
+            "text": "='Critical · ' + str(n_crit)",
+            "size": "=size.state",
+            "weight": "semibold",
+            "color": "=skin.muted"
+          },
+          {
+            "type": "repeat",
+            "items": "=crit",
+            "as": "battery",
+            "direction": "column",
+            "gap": 8,
+            "template": {
+              "type": "box",
+              "padding": [12, 14],
+              "radius": "=size.radius",
+              "fill": "=skin.box",
+              "tap": {
+                "action": "=(battery.id ?? '') != '' ? 'more-info' : 'none'",
+                "entity": "=battery.id"
+              },
+              "let": {
+                "minutes": "=num(battery.since_ms ?? 0) > 0 ? max(0, -minutes_until(battery.since_ms) + tick * 0) : null",
+                "for_text": "=minutes == null ? '' : minutes < 1 ? ' just now' : minutes < 60 ? ' for ' + str(minutes) + 'm' : minutes < 2880 ? ' for ' + str(floor(minutes / 60)) + 'h' : ' for ' + str(floor(minutes / 1440)) + 'd'"
+              },
+              "child": {
+                "type": "row",
+                "align": "center",
+                "gap": 12,
+                "children": [
+                  {
+                    "type": "box",
+                    "width": 36,
+                    "height": 36,
+                    "radius": 999,
+                    "fill": "=alpha('#ef5350', 0.18)",
+                    "child": {
+                      "type": "icon",
+                      "icon": "mdi:battery-alert-variant-outline",
+                      "size": 22,
+                      "color": "#ef5350"
+                    }
+                  },
+                  {
+                    "type": "column",
+                    "align": "start",
+                    "gap": 3,
+                    "flex": 1,
+                    "children": [
+                      {
+                        "type": "text",
+                        "text": "=battery.name || battery.id",
+                        "size": "=size.name",
+                        "max_lines": 2,
+                        "color": "=skin.text"
+                      },
+                      {
+                        "type": "text",
+                        "text": "=str(round(num(battery.level))) + '%' + for_text",
+                        "size": "=size.state",
+                        "max_lines": 1,
+                        "color": "=skin.muted"
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      },
+      {
+        "type": "column",
+        "visible": "=n_low > 0",
+        "align": "stretch",
+        "gap": 8,
+        "children": [
+          {
+            "type": "text",
+            "text": "='Low · ' + str(n_low)",
+            "size": "=size.state",
+            "weight": "semibold",
+            "color": "=skin.muted"
+          },
+          {
+            "type": "repeat",
+            "items": "=lows",
+            "as": "battery",
+            "direction": "column",
+            "gap": 8,
+            "template": {
+              "type": "box",
+              "padding": [12, 14],
+              "radius": "=size.radius",
+              "fill": "=skin.box",
+              "tap": {
+                "action": "=(battery.id ?? '') != '' ? 'more-info' : 'none'",
+                "entity": "=battery.id"
+              },
+              "let": {
+                "minutes": "=num(battery.since_ms ?? 0) > 0 ? max(0, -minutes_until(battery.since_ms) + tick * 0) : null",
+                "for_text": "=minutes == null ? '' : minutes < 1 ? ' just now' : minutes < 60 ? ' for ' + str(minutes) + 'm' : minutes < 2880 ? ' for ' + str(floor(minutes / 60)) + 'h' : ' for ' + str(floor(minutes / 1440)) + 'd'",
+                "detail": "=battery.kind == 'b' ? 'Reports low' + for_text : str(round(num(battery.level))) + '%' + for_text"
+              },
+              "child": {
+                "type": "row",
+                "align": "center",
+                "gap": 12,
+                "children": [
+                  {
+                    "type": "box",
+                    "width": 36,
+                    "height": 36,
+                    "radius": 999,
+                    "fill": "=alpha('#ffb300', 0.18)",
+                    "child": {
+                      "type": "icon",
+                      "icon": "=battery.kind == 'b' ? 'mdi:battery-low' : 'mdi:battery-50'",
+                      "size": 22,
+                      "color": "#ffb300"
+                    }
+                  },
+                  {
+                    "type": "column",
+                    "align": "start",
+                    "gap": 3,
+                    "flex": 1,
+                    "children": [
+                      {
+                        "type": "text",
+                        "text": "=battery.name || battery.id",
+                        "size": "=size.name",
+                        "max_lines": 2,
+                        "color": "=skin.text"
+                      },
+                      {
+                        "type": "text",
+                        "text": "=detail",
+                        "size": "=size.state",
+                        "max_lines": 1,
+                        "color": "=skin.muted"
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      },
+      {
+        "type": "column",
+        "visible": "=n_unknown > 0",
+        "align": "stretch",
+        "gap": 8,
+        "children": [
+          {
+            "type": "text",
+            "text": "='Unknown · ' + str(n_unknown)",
+            "size": "=size.state",
+            "weight": "semibold",
+            "color": "=skin.muted"
+          },
+          {
+            "type": "repeat",
+            "items": "=unknown_rows",
+            "as": "battery",
+            "direction": "column",
+            "gap": 8,
+            "template": {
+              "type": "box",
+              "padding": [12, 14],
+              "radius": "=size.radius",
+              "fill": "=skin.box",
+              "tap": {
+                "action": "=(battery.id ?? '') != '' ? 'more-info' : 'none'",
+                "entity": "=battery.id"
+              },
+              "let": {
+                "detail": "=(battery.missing ?? false) ? 'Not reporting to Home Assistant' : battery.kind == 'b' ? 'State: ' + (battery.state ?? 'unknown') : 'No level reported'"
+              },
+              "child": {
+                "type": "row",
+                "align": "center",
+                "gap": 12,
+                "children": [
+                  {
+                    "type": "box",
+                    "width": 36,
+                    "height": 36,
+                    "radius": 999,
+                    "fill": "=alpha('#9e9e9e', 0.18)",
+                    "child": {
+                      "type": "icon",
+                      "icon": "mdi:battery-unknown",
+                      "size": 22,
+                      "color": "#9e9e9e"
+                    }
+                  },
+                  {
+                    "type": "column",
+                    "align": "start",
+                    "gap": 3,
+                    "flex": 1,
+                    "children": [
+                      {
+                        "type": "text",
+                        "text": "=battery.name || battery.id",
+                        "size": "=size.name",
+                        "max_lines": 2,
+                        "color": "=skin.text"
+                      },
+                      {
+                        "type": "text",
+                        "text": "=detail",
+                        "size": "=size.state",
+                        "max_lines": 2,
+                        "color": "=skin.muted"
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      },
+      {
+        "type": "text",
+        "text": "=overflow > 0 ? 'Only the lowest ' + str(len(rows)) + ' shown' : ''",
+        "visible": "=overflow > 0",
+        "size": "=size.state",
+        "color": "=skin.muted"
+      }
+    ]
+  }
+}

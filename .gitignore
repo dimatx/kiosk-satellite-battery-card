@@ -1,0 +1,7 @@
+dist/
+build/
+.gradle/
+.ks-sdk/
+__pycache__/
+*.pyc
+tests/.cache/

@@ -1,0 +1,120 @@
+{
+  "schemaVersion": 1,
+  "apiVersion": 1,
+  "id": "ks-battery-card",
+  "name": "Battery card",
+  "icon": "icon.png",
+  "version": "0.1.0",
+  "minAndroidSdk": 24,
+  "minAppVersion": "2026.12.10",
+  "entryClass": "dimatx.ksbattery.BatteryPlugin",
+  "description": "Low and critical batteries at a glance, found in Home Assistant on its own.",
+  "author": "dimatx",
+  "license": "MIT",
+  "capabilities": [
+    "dashboard.card",
+    "ha",
+    "host.read"
+  ],
+  "settings": [
+    {
+      "key": "rechargeables",
+      "type": "boolean",
+      "title": "Leave out rechargeables",
+      "default": true,
+      "description": "Phones and devices Battery Notes marks as rechargeable."
+    }
+  ],
+  "dashboard": {
+    "cards": [
+      {
+        "key": "battery",
+        "name": "Battery",
+        "description": "Which batteries are low, critical or no longer reporting.",
+        "icon": "mdi:battery-alert-variant-outline",
+        "group": "information",
+        "template": "cards/battery.json",
+        "size": {
+          "columns": 12,
+          "rows": 2
+        },
+        "popup": {
+          "template": "cards/battery-details.json",
+          "name": "Battery",
+          "icon": "mdi:battery-alert-variant-outline"
+        },
+        "settings": [
+          {
+            "key": "title",
+            "type": "text",
+            "name": "Card title",
+            "placeholder": "Battery",
+            "default": ""
+          },
+          {
+            "key": "low",
+            "type": "number",
+            "name": "Low at or below (%)",
+            "min": 5,
+            "max": 50,
+            "step": 5,
+            "default": 20
+          },
+          {
+            "key": "critical",
+            "type": "number",
+            "name": "Critical at or below (%)",
+            "min": 5,
+            "max": 50,
+            "step": 5,
+            "default": 10
+          },
+          {
+            "key": "use_device_thresholds",
+            "type": "switch",
+            "name": "Use each battery's own low threshold",
+            "default": true
+          },
+          {
+            "key": "healthy_background",
+            "type": "select",
+            "name": "All batteries OK",
+            "default": "icon",
+            "options": [
+              {
+                "value": "icon",
+                "label": "Green icon only"
+              },
+              {
+                "value": "full",
+                "label": "Entire card green"
+              }
+            ]
+          },
+          {
+            "key": "alert_background",
+            "type": "select",
+            "name": "Low / critical / unknown",
+            "default": "icon",
+            "options": [
+              {
+                "value": "icon",
+                "label": "Colored icon only"
+              },
+              {
+                "value": "full",
+                "label": "Entire card colored"
+              }
+            ]
+          },
+          {
+            "key": "show_unknown",
+            "type": "switch",
+            "name": "Count batteries that stopped reporting",
+            "default": true
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,150 @@
+{
+  "type": "box",
+  "padding": "=tiny ? [4, 4] : one_row ? [4, 8, 4, 12] : vertical ? [10, 8] : [10, 16]",
+  "radius": "=size.radius",
+  "let": {
+    "d": "=data.battery",
+    "columns": "=config.grid_options.columns ?? 12",
+    "grid_rows": "=num(config.grid_options.rows ?? 2) ?? 2",
+    "one_row": "=grid_rows == 1",
+    "tiny": "=columns <= 1",
+    "vertical": "=tiny || (!tiny && columns <= 6 && grid_rows >= 3)",
+    "wide": "=!vertical && columns > 6",
+    "state": "=d.state ?? 'connecting'",
+    "stale": "=d.stale == true",
+    "total": "=num(d.total ?? 0) ?? 0",
+    "rows": "=d.rows ?? []",
+    "low": "=num(config.low ?? 20) ?? 20",
+    "critical": "=num(config.critical ?? 10) ?? 10",
+    "use_device": "=config.use_device_thresholds ?? true",
+    "show_unknown": "=config.show_unknown ?? true",
+    "crit": "=filter(rows, r => num(r.level) != null && num(r.level) <= critical)",
+    "lows": "=filter(rows, r => (r.kind == 'b' && r.state == 'on') || (num(r.level) != null && num(r.level) > critical && num(r.level) <= (use_device && num(r.low_threshold) != null ? num(r.low_threshold) : low)))",
+    "unknown_rows": "=show_unknown ? filter(rows, r => (r.missing ?? false) || (r.kind == 'b' ? (r.state != 'on' && r.state != 'off') : num(r.level) == null)) : []",
+    "n_crit": "=len(crit)",
+    "n_low": "=len(lows)",
+    "n_unknown": "=len(unknown_rows)",
+    "healthy": "=state == 'ready' && !stale && n_crit == 0 && n_low == 0 && n_unknown == 0",
+    "color": "=stale || state == 'connecting' ? '#9e9e9e' : healthy ? '#4caf50' : n_crit > 0 ? '#ef5350' : n_low > 0 ? '#ffb300' : '#9e9e9e'",
+    "on_fill": "=!stale && (n_crit > 0 || n_low > 0) && (config.alert_background ?? 'icon') == 'full'",
+    "on_green": "=healthy && (config.healthy_background ?? 'icon') == 'full'",
+    "fill_color": "=on_green ? '#174C35' : n_crit > 0 ? '#842029' : '#624410'",
+    "icon_color": "=on_green ? '#A5E9C2' : on_fill ? '#FFFFFF' : color",
+    "disc_fill": "=on_green ? '#256843' : on_fill ? alpha('#FFFFFF', 0.18) : alpha(color, 0.18)",
+    "primary_color": "=on_fill || on_green ? '#FFFFFF' : skin.text",
+    "secondary_color": "=on_fill || on_green ? '#FFFFFF' : skin.muted",
+    "title_text": "=(config.title ?? '') != '' ? config.title : 'Battery'",
+    "affected": "=filter(rows, r => (r.kind == 'b' && r.state == 'on') || (num(r.level) != null && num(r.level) <= max(critical, use_device && num(r.low_threshold) != null ? num(r.low_threshold) : low)))",
+    "names": "=!wide || stale ? [] : map(affected, r => r.name)",
+    "verdict": "=join(filter([n_crit > 0 ? str(n_crit) + ' critical' : '', n_low > 0 ? str(n_low) + ' low' : '', n_unknown > 0 ? str(n_unknown) + ' unknown' : ''], s => s != ''), ' · ')",
+    "status_text": "=stale ? (wide ? 'Home Assistant unreachable' : 'Unreachable') : state == 'connecting' ? 'Loading…' : state == 'empty' ? 'No batteries found' : healthy ? (total == 1 ? '1 battery OK' : 'All batteries OK') : (wide && len(names) > 0 ? join(names, ', ') : verdict)",
+    "status_lines": "=wide && !one_row ? clamp(floor((grid_rows * size.row + (grid_rows - 1) * size.gap - 20 - size.name * 1.15 - 2) / (size.state * 1.2)), 1, 2) : 1"
+  },
+  "fill": "=on_fill || on_green ? fill_color : null",
+  "child": {
+    "type": "stack",
+    "children": [
+      {
+        "type": "row",
+        "visible": "=!vertical",
+        "fill": true,
+        "gap": "=one_row ? 10 : 12",
+        "align": "center",
+        "justify": "=tiny ? 'center' : 'start'",
+        "children": [
+          {
+            "type": "box",
+            "width": "=one_row ? size.disc * 0.85 : size.disc",
+            "height": "=one_row ? size.disc * 0.85 : size.disc",
+            "radius": 999,
+            "fill": "=disc_fill",
+            "child": {
+              "type": "icon",
+              "icon": "mdi:battery-alert-variant-outline",
+              "size": "=one_row ? size.disc * 0.5 : size.disc * 0.58",
+              "color": "=icon_color"
+            }
+          },
+          {
+            "type": "column",
+            "visible": "=!tiny",
+            "align": "start",
+            "justify": "center",
+            "gap": 2,
+            "flex": 1,
+            "children": [
+              {
+                "type": "text",
+                "text": "=title_text",
+                "size": "=size.name",
+                "weight": "semibold",
+                "line_height": 1.15,
+                "max_lines": 1,
+                "color": "=primary_color"
+              },
+              {
+                "type": "text",
+                "items": "=names",
+                "text": "=status_text",
+                "size": "=size.state",
+                "line_height": 1.2,
+                "max_lines": "=status_lines",
+                "color": "=secondary_color"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "column",
+        "visible": "=vertical",
+        "fill": true,
+        "gap": 6,
+        "align": "center",
+        "justify": "center",
+        "children": [
+          {
+            "type": "box",
+            "width": "=size.disc",
+            "height": "=size.disc",
+            "radius": 999,
+            "fill": "=disc_fill",
+            "child": {
+              "type": "icon",
+              "icon": "mdi:battery-alert-variant-outline",
+              "size": "=size.disc * 0.58",
+              "color": "=icon_color"
+            }
+          },
+          {
+            "type": "column",
+            "visible": "=!tiny",
+            "align": "center",
+            "gap": 2,
+            "children": [
+              {
+                "type": "text",
+                "text": "=title_text",
+                "align": "center",
+                "size": "=size.name",
+                "weight": "semibold",
+                "line_height": 1.15,
+                "max_lines": 2,
+                "color": "=primary_color"
+              },
+              {
+                "type": "text",
+                "text": "=status_text",
+                "align": "center",
+                "size": "=size.state",
+                "line_height": 1.2,
+                "max_lines": 2,
+                "color": "=secondary_color"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
