@@ -40,7 +40,7 @@ The card needs no other integration. If you use [Battery Notes](https://github.c
 
 - each battery's own Battery Notes low threshold, when it is higher than the card's **Low** (a battery can count as low sooner, never later; **Critical** stays the card's);
 - Battery Notes' battery entity in place of the device's original one, so a device is not counted twice;
-- devices Battery Notes marks as rechargeable are left out with the other rechargeables;
+- batteries Battery Notes marks as rechargeable are ignored with the other rechargeables;
 - the battery type in the popup, such as **1% for 2d · 2× CR2032**.
 
 Turned off, the card ignores Battery Notes entirely and reads each device's own battery sensor. Without Battery Notes installed the setting has no effect; the plugin's status line in Plugin Manager says whether Battery Notes was found.
@@ -52,13 +52,13 @@ A battery is an entity with the battery device class, either a percentage sensor
 - entities without a device, and entities of service devices: template sensors, composite trackers and summaries such as Entity Availability's "any low battery";
 - hidden entities and phones (the Home Assistant companion app);
 - duplicates: an on/off low sensor is used only when its device reports no percentage, and with **Use Battery Notes** on, Battery Notes' entity replaces the original;
-- rechargeable devices, while **Leave out rechargeable devices** is on (the default): devices with a charging sensor, such as tablets, cars and robot vacuums, and devices Battery Notes marks as rechargeable.
+- rechargeable batteries, while **Ignore rechargeable batteries** is on (the default): batteries of devices with a charging sensor, such as tablets, cars and robot vacuums, and batteries Battery Notes marks as rechargeable.
 
 To hide anything else, such as a UPS or a sensor stored away for the winter, give its device or battery entity the Home Assistant label `battery_ignore`. The label name is the plugin's **Ignore label** setting.
 
 A battery on a device with one battery is named after the device; a device with several (a weather station with a capacitor and a backup battery) names each one, such as **WS90 · backup**.
 
-The plugin settings apply to every Battery card on a kiosk uses the same choice; each card keeps its own title, thresholds and appearance. New batteries appear within 15 minutes, or ten seconds after a device or entity is added.
+Plugin settings come in two sections, **Batteries** and **Battery Notes**, and apply to every Battery card on the kiosk; each card keeps its own title, thresholds and appearance. New batteries appear within 15 minutes, or ten seconds after a device or entity is added.
 
 ## Lightweight by design
 

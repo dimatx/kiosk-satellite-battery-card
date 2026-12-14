@@ -39,7 +39,7 @@ class PackageTest(unittest.TestCase):
         self.assertEqual(manifest["minAppVersion"], "2026.12.10")
         self.assertTrue((ROOT / "assets" / "icon.png").exists())
 
-    def test_one_plugin_switch_and_no_groups(self):
+    def test_plugin_settings_and_sections(self):
         manifest = json.loads((ROOT / "kiosk-satellite-plugin.json").read_text(encoding="utf-8"))
         settings = {s["key"]: s for s in manifest["settings"]}
         self.assertEqual(list(settings), ["rechargeables", "ignore_label", "battery_notes"])
@@ -49,12 +49,12 @@ class PackageTest(unittest.TestCase):
         self.assertEqual(settings["ignore_label"]["type"], "string")
         self.assertEqual(settings["ignore_label"]["default"], "battery_ignore")
         self.assertEqual(settings["rechargeables"]["type"], "boolean")
-        self.assertEqual(settings["rechargeables"]["title"], "Leave out rechargeable devices")
         self.assertEqual(settings["rechargeables"]["default"], True)
         # Battery Notes is optional: no setting title may imply it is required.
         self.assertNotIn("Battery Notes", settings["rechargeables"]["title"])
-        for setting in manifest["settings"]:
-            self.assertNotIn("group", setting)
+        # Battery Notes is its own section, apart from the settings every user has.
+        self.assertEqual({k: s["group"] for k, s in settings.items()},
+                         {"rechargeables": "Batteries", "ignore_label": "Batteries", "battery_notes": "Battery Notes"})
 
     def test_battery_card_and_its_settings(self):
         manifest = json.loads((ROOT / "kiosk-satellite-plugin.json").read_text(encoding="utf-8"))

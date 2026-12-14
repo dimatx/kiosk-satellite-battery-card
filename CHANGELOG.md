@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.1
+
+- Plugin settings are in two sections: **Batteries** (**Ignore rechargeable batteries**, renamed from **Leave out rechargeable devices**, and **Ignore label**) and **Battery Notes**. Saved settings carry over.
+
 ## 0.4.0
 
 - With **Use Battery Notes** on, popup rows show the battery type, such as **1% for 2d · 2× CR2032**.
