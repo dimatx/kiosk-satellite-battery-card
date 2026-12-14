@@ -62,7 +62,8 @@ class PackageTest(unittest.TestCase):
         self.assertEqual(list(cards), ["battery"])
         card = cards["battery"]
         self.assertEqual(card["name"], "Battery")
-        self.assertEqual(card["icon"], "mdi:battery-alert-variant-outline")
+        self.assertEqual(card["icon"], "mdi:battery")
+        self.assertEqual(card["popup"]["icon"], "mdi:battery")
         self.assertEqual(card["group"], "information")
         self.assertEqual(card["template"], "cards/battery.json")
         self.assertEqual(card["size"], {"columns": 12, "rows": 2})

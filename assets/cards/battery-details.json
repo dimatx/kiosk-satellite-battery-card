@@ -247,7 +247,7 @@
                     "fill": "=alpha('#ffb300', 0.18)",
                     "child": {
                       "type": "icon",
-                      "icon": "=battery.kind == 'b' ? 'mdi:battery-low' : 'mdi:battery-50'",
+                      "icon": "mdi:battery-low",
                       "size": 22,
                       "color": "#ffb300"
                     }

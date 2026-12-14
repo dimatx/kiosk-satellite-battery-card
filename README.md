@@ -1,84 +1,97 @@
 # Battery card for Kiosk Satellite
 
 <p align="center">
-  <img src="docs/battery-readme-hero.png" width="800" alt="Battery cards in horizontal and vertical sizes: all batteries OK in green, one critical battery in red, and three low batteries in amber.">
+  <img src="docs/battery-readme-hero.png" width="800" alt="Battery cards in several sizes: all batteries OK in green, low batteries in amber and a critical battery in red.">
 </p>
 
-A read-only card for **Kiosk Satellite 2026.12.10 or newer**. See which batteries need attention without opening another dashboard. The card finds every battery Home Assistant knows about on its own: there is no entity list to maintain.
+A card for **Kiosk Satellite 2026.12.10 or newer** that shows which batteries in your home are low, critical or no longer reporting. It finds every battery Home Assistant knows about on its own, so there is no entity list to keep up to date. It works with any Home Assistant; the [Battery Notes](https://github.com/andrew-codechimp/HA-Battery-Notes) integration is an optional extra.
 
 ## Install and set up
 
 [![Install in Kiosk Satellite](https://kiosksatellite.com/img/badges/plugin-add.svg)](https://kiosksatellite.com/redirect/plugin/?repository=dimatx/kiosk-satellite-battery-card)
 
 1. Install using the button above, or paste `https://github.com/dimatx/kiosk-satellite-battery-card` into **Settings → Plugin Manager → Add plugin**, choose **Preview**, then **Trust and install**. Enable **Battery card** on each kiosk that will show the card.
-2. In the native dashboard editor, choose **Add card → Battery**. Optionally set a title, and adjust the card under **Size**. The card finds your batteries on its own; there is nothing else to set up.
+2. In the native dashboard editor, choose **Add card → Battery**. That's it: the card finds your batteries.
 
 ## What the card shows
 
-The card looks like the native tiles beside it: a battery icon in a tinted disc, the card's name, and a short status underneath.
+The card looks like a native tile: a battery icon in a tinted disc, the card's name and a short status. The icon and its color follow the most serious state.
 
-| Batteries | Icon | Status |
+| State | Color | Status |
 | --- | --- | --- |
-| Every battery is fine | Green | `All batteries OK`, plus the number found on wide cards. |
-| Any battery is at or below **Critical** | Red | The affected batteries' names on wide cards, otherwise `1 critical · 2 low`. Critical wins over every other state. |
-| Any battery is at or below **Low** | Amber | Their names, or `2 low`. With the [Battery Notes](https://github.com/andrew-codechimp/HA-Battery-Notes) integration, a battery's own threshold can raise **Low** for it. |
-| Any battery stopped reporting, or reports no level | Amber | `1 unknown`. Turn this count off in the card settings. |
-| No batteries were found | Amber | `No batteries found`. Never shown as all-clear. |
-| Home Assistant is unreachable | Gray | `Home Assistant unreachable`. |
+| Every battery is fine | Green | `All batteries OK` |
+| Any battery at or below **Critical** | Red | Their names on wide cards, otherwise `1 critical` |
+| Any battery at or below **Low** | Amber | Their names on wide cards, otherwise `3 low` |
+| A battery stopped reporting | Amber | `1 unknown` (can be turned off) |
+| No batteries found | Amber | `No batteries found`, never shown as all-clear |
+| Home Assistant unreachable | Gray | `Home Assistant unreachable` |
 
-The card colors only the icon by default, as the native tiles do. Two card settings choose how much of the card is colored, as on the Uptime and Door cards: **All batteries OK** (**Green icon only**, the default, or **Entire card green**) and **Low / critical / unknown** (**Colored icon only**, the default, or **Entire card colored**).
+Tap the card for the details: the counts, then the batteries grouped as **Critical**, **Low** and **Unknown**, each with its level and how long it has been that way. With Battery Notes, each row also shows the battery type. Tap a row to open the battery in Home Assistant.
 
-Tap the card for the details: a header such as `1 critical · 3 low · 2 unknown · 118 OK`, then batteries grouped as **Critical**, **Low** and **Unknown**, each with its level or state and how long it has been that way. Tap a row for the battery's Home Assistant details. The popup lists up to 50 batteries and counts the rest.
+<p align="center">
+  <img src="docs/battery-readme-popup.png" width="640" alt="The Battery popup: 1 critical, 2 low, 117 OK, with each battery's level, how long it has been there and its battery type, such as 8% for 2d, 4× AA.">
+</p>
 
-## Thresholds
+## Settings
 
-**Low** defaults to 20% and **Critical** to 10%. Both are card settings, adjustable from 5% to 50% in 5% steps, so each card can use its own levels: open the card in the dashboard editor to change them. A battery that reports on its own (`on`/`off`) is only ever **Low**, never **Critical**.
+Each card has its own settings, in the dashboard editor:
+
+| Setting | Default | |
+| --- | --- | --- |
+| **Card title** | Battery | |
+| **Low at or below (%)** | 20 | 5–50% |
+| **Critical at or below (%)** | 10 | 5–50%. A battery that only reports low or OK is never critical. |
+| **All batteries OK** | Green icon only | Or **Entire card green** |
+| **Low / critical / unknown** | Colored icon only | Or **Entire card colored** |
+| **Count batteries that stopped reporting** | On | |
+
+The plugin settings, in Plugin Manager, apply to every Battery card on the kiosk:
+
+| Section | Setting | Default | |
+| --- | --- | --- | --- |
+| Batteries | **Ignore rechargeable batteries** | On | Leaves out devices with a charging sensor, such as tablets, cars and robot vacuums. |
+| Batteries | **Ignore label** | `battery_ignore` | Leaves out any device or battery entity with this Home Assistant label, such as a UPS or a sensor stored for the winter. |
+| Battery Notes | **Use Battery Notes integration** | On | See below. Has no effect unless Battery Notes is installed. |
 
 ### Battery Notes (optional)
 
-The card needs no other integration. If you use the [Battery Notes](https://github.com/andrew-codechimp/HA-Battery-Notes) integration, the plugin setting **Use Battery Notes integration** (on by default) makes the card use it:
+If you use the [Battery Notes](https://github.com/andrew-codechimp/HA-Battery-Notes) integration, the card also:
 
-- each battery's own Battery Notes low threshold, when it is higher than the card's **Low** (a battery can count as low sooner, never later; **Critical** stays the card's);
-- Battery Notes' battery entity in place of the device's original one, so a device is not counted twice;
-- batteries Battery Notes marks as rechargeable are ignored with the other rechargeables;
-- the battery type in the popup, such as **1% for 2d · 2× CR2032**.
+- shows each battery's type in the popup, such as **2× CR2032**;
+- uses a battery's own Battery Notes low threshold when it is higher than the card's **Low**, so it can count as low sooner, never later (**Critical** stays the card's);
+- reads Battery Notes' battery entity instead of the device's own, so nothing is counted twice;
+- ignores batteries Battery Notes marks as rechargeable, while **Ignore rechargeable batteries** is on.
 
-Turned off, the card ignores Battery Notes entirely and reads each device's own battery sensor. Without Battery Notes installed the setting has no effect; the plugin's status line in Plugin Manager says whether Battery Notes was found.
+The plugin's status line in Plugin Manager says whether Battery Notes was found.
 
 ## Which batteries are found
 
-A battery is an entity with the battery device class, either a percentage sensor or an on/off low-battery sensor, that belongs to a physical device. Left out on their own:
+Every entity with the battery device class, a percentage or an on/off low-battery sensor, that belongs to a physical device. The card leaves out on its own:
 
-- entities without a device, and entities of service devices: template sensors, composite trackers and summaries such as Entity Availability's "any low battery";
+- entities without a device or on a service device: template sensors, groups and summaries such as "any low battery";
 - hidden entities and phones (the Home Assistant companion app);
-- duplicates: an on/off low sensor is used only when its device reports no percentage, and with **Use Battery Notes integration** on, Battery Notes' entity replaces the original;
-- rechargeable batteries, while **Ignore rechargeable batteries** is on (the default): batteries of devices with a charging sensor, such as tablets, cars and robot vacuums, and batteries Battery Notes marks as rechargeable.
+- an on/off low sensor when the same device reports a percentage.
 
-To hide anything else, such as a UPS or a sensor stored away for the winter, give its device or battery entity the Home Assistant label `battery_ignore`. The label name is the plugin's **Ignore label** setting.
-
-A battery on a device with one battery is named after the device; a device with several (a weather station with a capacitor and a backup battery) names each one, such as **WS90 · backup**.
-
-Plugin settings come in two sections, **Batteries** and **Battery Notes**, and apply to every Battery card on the kiosk; each card keeps its own title, thresholds and appearance. New batteries appear within 15 minutes, or ten seconds after a device or entity is added.
-
-## Lightweight by design
-
-- **Two subscriptions, only where they are needed.** One short-lived `render_template` finds the batteries; a second, over the entities it found, lets Home Assistant send a new rollup only when one of them changes. The plugin keeps them only while one of the kiosk's dashboards holds a Battery card, so a kiosk with the plugin on but no card costs Home Assistant nothing. They stay on while the card is out of sight, such as under the screensaver: idle, they cost almost nothing, and the card is current the moment the screen wakes.
-- **Large homes are covered.** Batteries are followed in groups of 100, one subscription each, so each update stays well within Kiosk Satellite's event size limit, up to 1,300 batteries.
-- **The rollup happens in Home Assistant.** The plugin asks for the batteries it needs, not their history, and never polls.
-- **Bursts settle first.** When many batteries change at once, the card waits for a one-second quiet period and shows only the final result.
-- **Small, unchanged data is not resent.** Only batteries that are not fine are sent, at most 50 rows, and the card redraws only when what it shows changes. Durations in the popup tick once a minute on the kiosk.
+A battery is named after its device; a device with several names each one, such as **Weather station · backup**. New batteries appear within 15 minutes, or ten seconds after a device or entity is added.
 
 ## Layout options
 
 | Size | Shows |
 | --- | --- |
 | 1–2 columns | The icon only. |
-| Up to 6 columns | Icon, name and a one-line status. With 3 or more rows, the tile stacks vertically, centered. |
-| 7–12 columns | Icon, name and a status that lists affected batteries, two lines at 2 rows. |
+| Up to 6 columns | Icon, name and a short status. With 3 or more rows, stacked and centered. |
+| 7–12 columns | Icon, name and the affected batteries' names, on two lines at 2 rows. |
+
+## Lightweight by design
+
+- **Home Assistant does the work.** One short `render_template` finds the batteries; a second watches only those, so Home Assistant sends an update only when one of them changes. Large homes are split into groups of 100 batteries, one subscription each.
+- **Only while a card is placed.** With no Battery card on any of the kiosk's dashboards, the plugin holds no subscriptions. Under the screensaver they stay on, so the card is current the moment the screen wakes.
+- **Bursts settle first.** When many batteries change at once, the card waits for one quiet second and draws only the result.
+- **No polling, no history.** Only batteries that need attention are sent to the card.
 
 ## Privacy
 
-The card uses the kiosk's existing Home Assistant connection, read-only: one `render_template` subscription lets Home Assistant find the batteries, and a second watches the ones it found. The plugin also reads whether the kiosk's dashboards hold a Battery card (the `host.read` permission). It handles no credentials, sends no data to third parties and never changes anything in Home Assistant.
+The card uses the kiosk's existing Home Assistant connection, read-only, through `render_template` subscriptions. It also reads whether the kiosk's dashboards hold a Battery card (the `host.read` permission). It handles no credentials, sends nothing to third parties and never changes anything in Home Assistant.
 
 ## Building and releasing
 

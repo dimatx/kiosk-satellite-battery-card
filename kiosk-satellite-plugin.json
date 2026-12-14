@@ -4,7 +4,7 @@
   "id": "ks-battery-card",
   "name": "Battery card",
   "icon": "icon.png",
-  "version": "0.4.2",
+  "version": "0.4.3",
   "minAndroidSdk": 24,
   "minAppVersion": "2026.12.10",
   "entryClass": "dimatx.ksbattery.BatteryPlugin",
@@ -48,7 +48,7 @@
         "key": "battery",
         "name": "Battery",
         "description": "Which batteries are low, critical or no longer reporting.",
-        "icon": "mdi:battery-alert-variant-outline",
+        "icon": "mdi:battery",
         "group": "information",
         "template": "cards/battery.json",
         "size": {
@@ -58,7 +58,7 @@
         "popup": {
           "template": "cards/battery-details.json",
           "name": "Battery",
-          "icon": "mdi:battery-alert-variant-outline"
+          "icon": "mdi:battery"
         },
         "settings": [
           {

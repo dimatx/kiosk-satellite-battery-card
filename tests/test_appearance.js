@@ -59,15 +59,22 @@ const critical = { ...ok, rows: [row("Kitchen", 5)] };
 const low = { ...ok, rows: [row("Kitchen", 15)] };
 const unknown = { ...ok, rows: [{ ...row("Kitchen", 0), missing: true, level: undefined, state: "" }] };
 
-test("reads like a native tile: title first, short status second, battery icon", () => {
+test("reads like a native tile: title first, short status second, battery icon by state", () => {
   const c = card(ok);
   assert.equal(c.title_text, "Battery");
   assert.equal(c.status_text, "All batteries OK");
   const rowBlock = summary.child.children[0].children;
   assert.equal(evaluate(rowBlock[1].children[0].text, c), "Battery");
   assert.equal(rowBlock[1].children[0].weight, "semibold");
-  assert.equal(rowBlock[0].child.icon, "mdi:battery-alert-variant-outline");
-  assert.equal(summary.child.children[1].children[0].child.icon, "mdi:battery-alert-variant-outline");
+  assert.equal(rowBlock[0].child.icon, "=icon_name");
+  assert.equal(summary.child.children[1].children[0].child.icon, "=icon_name");
+  // Like the Door card, the icon says the state: no alert glyph on an all-clear card.
+  assert.equal(c.icon_name, "mdi:battery-heart-variant");
+  assert.equal(card(critical).icon_name, "mdi:battery-alert-variant-outline");
+  assert.equal(card(low).icon_name, "mdi:battery-low");
+  assert.equal(card(unknown).icon_name, "mdi:battery-unknown");
+  assert.equal(card({ ...ok, state: "empty", total: 0 }).icon_name, "mdi:battery-unknown");
+  assert.equal(card({ ...ok, stale: true }).icon_name, "mdi:battery-outline");
   assert.equal(card(ok, { title: "Batteries" }).title_text, "Batteries");
 });
 
