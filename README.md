@@ -40,7 +40,8 @@ The card needs no other integration. If you use [Battery Notes](https://github.c
 
 - each battery's own Battery Notes low threshold, when it is higher than the card's **Low** (a battery can count as low sooner, never later; **Critical** stays the card's);
 - Battery Notes' battery entity in place of the device's original one, so a device is not counted twice;
-- devices Battery Notes marks as rechargeable are left out with the other rechargeables.
+- devices Battery Notes marks as rechargeable are left out with the other rechargeables;
+- the battery type in the popup, such as **1% for 2d · 2× CR2032**.
 
 Turned off, the card ignores Battery Notes entirely and reads each device's own battery sensor. Without Battery Notes installed the setting has no effect; the plugin's status line in Plugin Manager says whether Battery Notes was found.
 
@@ -62,6 +63,7 @@ The plugin settings apply to every Battery card on a kiosk uses the same choice;
 ## Lightweight by design
 
 - **Two subscriptions, only where they are needed.** One short-lived `render_template` finds the batteries; a second, over the entities it found, lets Home Assistant send a new rollup only when one of them changes. The plugin keeps them only while one of the kiosk's dashboards holds a Battery card, so a kiosk with the plugin on but no card costs Home Assistant nothing. They stay on while the card is out of sight, such as under the screensaver: idle, they cost almost nothing, and the card is current the moment the screen wakes.
+- **Large homes are covered.** Batteries are followed in groups of 100, one subscription each, so each update stays well within Kiosk Satellite's event size limit, up to 1,300 batteries.
 - **The rollup happens in Home Assistant.** The plugin asks for the batteries it needs, not their history, and never polls.
 - **Bursts settle first.** When many batteries change at once, the card waits for a one-second quiet period and shows only the final result.
 - **Small, unchanged data is not resent.** Only batteries that are not fine are sent, at most 50 rows, and the card redraws only when what it shows changes. Durations in the popup tick once a minute on the kiosk.

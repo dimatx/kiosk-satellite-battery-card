@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.0
+
+- With **Use Battery Notes** on, popup rows show the battery type, such as **1% for 2d · 2× CR2032**.
+- Large homes: batteries are followed in groups of 100, one subscription each, so an update stays within Kiosk Satellite's 30 KB event limit (up to 1,300 batteries). The card publishes once every group has reported, so startup never shows the rest as unknown.
+
 ## 0.3.0
 
 - New plugin setting **Use Battery Notes** (on by default) controls everything the card takes from Battery Notes: its battery entities, its per-battery low thresholds and its rechargeable flag. Turned off, Battery Notes is ignored entirely and each device's own battery sensor is read. It has no effect without Battery Notes; the plugin's status line says whether Battery Notes was found.

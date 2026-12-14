@@ -24,6 +24,7 @@ public final class RollupTest {
         templateEventsAreRead();
         watchNamesEveryEntity();
         discoverySkipsMirrorsPhonesAndRechargeables();
+        watchIsChunkedAndMerged();
         if (failures > 0) {
             System.err.println(failures + " check(s) failed");
             System.exit(1);
@@ -235,6 +236,32 @@ public final class RollupTest {
         }
         check("label id", "battery_ignore", Providers.labelId(" Battery_Ignore! "));
         check("label id injection", "xorx", Providers.labelId("x') or ('x"));
+    }
+
+    private static void watchIsChunkedAndMerged() throws Exception {
+        List<String> ids = new ArrayList<>();
+        for (int i = 0; i < 2000; i++) ids.add("sensor.b" + i);
+        List<List<String>> chunks = Providers.chunks(ids.subList(0, 103));
+        check("two chunks", 2, chunks.size());
+        check("first chunk", Providers.WATCH_CHUNK, chunks.get(0).size());
+        check("last chunk", 3, chunks.get(1).size());
+        check("chunk cap", Providers.MAX_WATCH_CHUNKS, Providers.chunks(ids).size());
+        check("no chunks", 0, Providers.chunks(new ArrayList<>()).size());
+        String merged = Providers.merge(Arrays.asList(
+            watched(reading("sensor.b0", "5", "5", "null", 1)),
+            watched(reading("sensor.b100", "15", "15", "null", 2))));
+        Map<String, Object> data = Rollup.build(
+            discovered(battery("sensor.b0", "A", "n"), battery("sensor.b100", "B", "n")), merged);
+        check("merged rows", 2, ((List<?>) data.get("rows")).size());
+        check("merged unknown", 0, data.get("unknown"));
+        // The Battery Notes type rides along as a sixth watch field and is published per row.
+        String typed = "{\"rows\":[[\"sensor.b0\",5,\"5\",null,1,\"2\u00d7 CR2032\"]]}";
+        Map<String, Object> withType = Rollup.build(discovered(battery("sensor.b0", "A", "n")), typed);
+        @SuppressWarnings("unchecked")
+        Map<String, Object> first = ((List<Map<String, Object>>) withType.get("rows")).get(0);
+        check("type", "2\u00d7 CR2032", first.get("type"));
+        if (!Providers.watch(Arrays.asList("sensor.a"), true).contains("battery_type_and_quantity")) fail("type is not read");
+        if (Providers.watch(Arrays.asList("sensor.a"), false).contains("battery_type_and_quantity")) fail("type is read with Battery Notes off");
     }
 
     private static int count(List<Map<String, Object>> rows, String name) {

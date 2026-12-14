@@ -121,6 +121,39 @@ final class Providers {
      * Watch: the discovered entities, each with its level, raw state, Battery Notes low threshold
      * and the epoch milliseconds of its last change.
      */
+    /** Batteries per watch subscription: keeps each event well under the host's 30 KB limit. */
+    static final int WATCH_CHUNK = 100;
+
+    /**
+     * Watch subscriptions a plugin may hold: KS allows 16, discovery and the two registry
+     * watches take three.
+     */
+    static final int MAX_WATCH_CHUNKS = 13;
+
+    /** The discovered IDs split into watch chunks, at most {@link #MAX_WATCH_CHUNKS}. */
+    static java.util.List<java.util.List<String>> chunks(List<String> ids) {
+        java.util.List<java.util.List<String>> out = new java.util.ArrayList<>();
+        for (int i = 0; i < ids.size() && out.size() < MAX_WATCH_CHUNKS; i += WATCH_CHUNK) {
+            out.add(new java.util.ArrayList<>(ids.subList(i, Math.min(ids.size(), i + WATCH_CHUNK))));
+        }
+        return out;
+    }
+
+    /** One watch result made of every chunk's rows. */
+    static String merge(java.util.Collection<String> results) {
+        org.json.JSONArray rows = new org.json.JSONArray();
+        for (String result : results) {
+            try {
+                org.json.JSONArray part = new org.json.JSONObject(result).optJSONArray("rows");
+                if (part == null) continue;
+                for (int i = 0; i < part.length(); i++) rows.put(part.get(i));
+            } catch (org.json.JSONException ignored) {
+                // A malformed chunk leaves its batteries unknown instead of failing the whole card.
+            }
+        }
+        return "{\"rows\":" + rows + "}";
+    }
+
     static String watch(List<String> ids, boolean useNotes) {
         StringBuilder list = new StringBuilder("[");
         for (int i = 0; i < ids.size(); i++) {
@@ -133,9 +166,11 @@ final class Providers {
             + "{% set st = states[id] %}"
             + "{% if st %}"
             + "{% set level = st.state | float(none) %}"
-            + (useNotes ? "{% set low = state_attr(id,'battery_low_threshold') %}" : "{% set low = none %}")
+            + (useNotes ? "{% set low = state_attr(id,'battery_low_threshold') %}"
+                + "{% set kind = state_attr(id,'battery_type_and_quantity') %}"
+                : "{% set low = none %}{% set kind = none %}")
             + "{% set ns.rows = ns.rows + [[id, level, st.state, (low | float(none)),"
-            + " ((as_timestamp(st.last_changed, 0) * 1000) | int)]] %}"
+            + " ((as_timestamp(st.last_changed, 0) * 1000) | int), kind]] %}"
             + "{% endif %}"
             + "{% endfor %}"
             + "{{ dict(rows=ns.rows) | to_json }}";

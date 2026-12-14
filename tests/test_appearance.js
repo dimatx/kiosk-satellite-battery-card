@@ -307,3 +307,18 @@ test("the popup draws at most 50 rows per group", () => {
     assert.ok(JSON.stringify(popup).includes(`=slice(${g}, 0, 50)`));
   }
 });
+
+test("popup rows show the Battery Notes battery type when there is one", () => {
+  const rows = [{ ...row("Garage", 5), type: "2× CR2032" }, row("Hallway", 15)];
+  const scope = popupScope({ ...ok, total: 10, rows });
+  const groups = popup.child.children.filter((child) => child.type === "column").flatMap((child) => child.children);
+  const crit = groups.find((child) => child.type === "repeat" && child.items === "=slice(crit, 0, 50)").template;
+  const text = (template, battery) => {
+    const s = lets(template, { ...scope, battery, minutes_until: () => 0 });
+    const column = template.child.children[1];
+    return evaluate(column.children[1].text, s);
+  };
+  assert.match(text(crit, rows[0]), / · 2× CR2032$/);
+  const lowT = groups.find((child) => child.type === "repeat" && child.items === "=slice(lows, 0, 50)").template;
+  assert.doesNotMatch(text(lowT, rows[1]), /·/);
+});

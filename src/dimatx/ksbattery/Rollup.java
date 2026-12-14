@@ -46,6 +46,7 @@ final class Rollup {
         double low;
         boolean hasLow;
         long sinceMs;
+        String type = "";
     }
 
     private static final class Row {
@@ -110,6 +111,7 @@ final class Rollup {
                         }
                     }
                     if (row.length() > 4) reading.sinceMs = row.optLong(4, 0L);
+                    if (row.length() > 5 && !row.isNull(5)) reading.type = row.optString(5, "").trim();
                     readings.put(id, reading);
                 }
             }
@@ -180,6 +182,7 @@ final class Rollup {
             if (row.reading.hasLow) out.put("low_threshold", row.reading.low);
             out.put("state", row.reading.state);
             out.put("since_ms", row.reading.sinceMs);
+            if (!row.reading.type.isEmpty()) out.put("type", row.reading.type);
         } else {
             out.put("state", "");
             out.put("since_ms", 0L);

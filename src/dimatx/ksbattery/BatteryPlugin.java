@@ -41,7 +41,7 @@ import me.jxl.kiosk.plugins.PluginHost;
 public final class BatteryPlugin implements KioskPlugin {
     private static final String DATA_KEY = "battery";
     private static final String DISCOVERY_KEY = "battery-discovery";
-    private static final String WATCH_KEY = "battery-watch";
+    private static final String WATCH_PREFIX = "battery-watch-";
     private static final String ENTITIES_EVENT_KEY = "battery-entities";
     private static final String DEVICES_EVENT_KEY = "battery-devices";
     private static final long REDISCOVERY_MINUTES = 15;
@@ -72,7 +72,10 @@ public final class BatteryPlugin implements KioskPlugin {
     private boolean wanted = true;
     private boolean registryWatched;
     private int pauseToken;
-    private Object pendingEvent;
+    /** The latest unprocessed event of each watch chunk, and each chunk's last good result. */
+    private final Map<Integer, Object> chunkEvents = new HashMap<>();
+    private final Map<Integer, String> chunkResults = new java.util.TreeMap<>();
+    private int watchChunks;
     private boolean settleScheduled;
     private boolean resyncScheduled;
     private boolean rediscoverScheduled;
@@ -129,15 +132,13 @@ public final class BatteryPlugin implements KioskPlugin {
         if ("event".equals(type)) {
             if (DISCOVERY_KEY.equals(key)) {
                 handleDiscovery(payload.get("event"));
-            } else if (WATCH_KEY.equals(key)) {
-                pendingEvent = payload.get("event");
+            } else if (chunkIndex(key) >= 0) {
+                chunkEvents.put(chunkIndex(key), payload.get("event"));
                 if (!settleScheduled) {
                     settleScheduled = true;
                     worker.schedule(() -> guarded(() -> {
                         settleScheduled = false;
-                        Object event = pendingEvent;
-                        pendingEvent = null;
-                        if (event != null) render(event);
+                        renderChunks();
                     }), SETTLE_MILLIS, TimeUnit.MILLISECONDS);
                 }
             } else {
@@ -160,7 +161,7 @@ public final class BatteryPlugin implements KioskPlugin {
                 host.log("Battery: resubscribed after a reconnect");
                 break;
             case "ended":
-                if (WATCH_KEY.equals(key) || (DISCOVERY_KEY.equals(key) && discovering)) {
+                if (chunkIndex(key) >= 0 || (DISCOVERY_KEY.equals(key) && discovering)) {
                     host.log("Battery: Home Assistant ended the subscription; retrying");
                     scheduleRetry();
                 }
@@ -209,7 +210,7 @@ public final class BatteryPlugin implements KioskPlugin {
         discovering = false;
         host.haUnsubscribe(DISCOVERY_KEY);
         if (ids.isEmpty()) {
-            pendingEvent = null;
+            unsubscribeWatch();
             publish(Rollup.emptyData("empty", false), true);
             host.status("Battery: no batteries found in Home Assistant", false);
         } else {
@@ -218,21 +219,54 @@ public final class BatteryPlugin implements KioskPlugin {
         }
     }
 
-    private void render(Object event) throws Exception {
-        String error = TemplateEvents.error(event);
-        if (error != null) {
-            host.status("Battery: template error: " + error, true);
-            return;
+    /** The watch chunk a subscription key names, or -1. */
+    private int chunkIndex(String key) {
+        if (key == null || !key.startsWith(WATCH_PREFIX)) return -1;
+        try {
+            int index = Integer.parseInt(key.substring(WATCH_PREFIX.length()));
+            return index < watchChunks ? index : -1;
+        } catch (NumberFormatException ignored) {
+            return -1;
         }
-        String result = TemplateEvents.result(event);
-        if (result == null) {
-            host.log("Battery: template event without a result");
-            return;
+    }
+
+    /**
+     * Folds the settled chunk events into the chunks' results, and publishes once every chunk has
+     * reported, so a partly subscribed watch never shows the rest of the batteries as unknown.
+     */
+    private void renderChunks() throws Exception {
+        for (Map.Entry<Integer, Object> entry : chunkEvents.entrySet()) {
+            String error = TemplateEvents.error(entry.getValue());
+            if (error != null) {
+                host.status("Battery: template error: " + error, true);
+                continue;
+            }
+            String result = TemplateEvents.result(entry.getValue());
+            if (result == null) {
+                host.log("Battery: template event without a result");
+                continue;
+            }
+            chunkResults.put(entry.getKey(), result);
         }
-        Map<String, Object> data = Rollup.build(discoveryJson, result);
+        chunkEvents.clear();
+        if (watchChunks == 0 || chunkResults.size() < watchChunks) return;
+        Map<String, Object> data = Rollup.build(discoveryJson, Providers.merge(chunkResults.values()));
         lastData = data;
         publish(data, false);
-        host.status(statusLine(data) + notesStatus(), false);
+        host.status(statusLine(data) + notesStatus() + overflowStatus(), false);
+    }
+
+    private String overflowStatus() {
+        int watched = Math.min(ids.size(), Providers.WATCH_CHUNK * Providers.MAX_WATCH_CHUNKS);
+        return watched < ids.size() ? " \u00b7 only the first " + watched + " are followed" : "";
+    }
+
+    /** Ends every watch chunk and forgets their results. */
+    private void unsubscribeWatch() {
+        for (int i = 0; i < Math.max(watchChunks, 1); i++) host.haUnsubscribe(WATCH_PREFIX + i);
+        watchChunks = 0;
+        chunkEvents.clear();
+        chunkResults.clear();
     }
 
     /** Renews discovery once the burst that overflowed the event queue has passed. */
@@ -297,10 +331,9 @@ public final class BatteryPlugin implements KioskPlugin {
                 wanted = false;
                 generation++;
                 discovering = false;
-                pendingEvent = null;
                 registryWatched = false;
                 host.haUnsubscribe(DISCOVERY_KEY);
-                host.haUnsubscribe(WATCH_KEY);
+                unsubscribeWatch();
                 host.haUnsubscribe(ENTITIES_EVENT_KEY);
                 host.haUnsubscribe(DEVICES_EVENT_KEY);
                 host.status("Battery: paused while no dashboard on this kiosk has a Battery card", false);
@@ -331,8 +364,7 @@ public final class BatteryPlugin implements KioskPlugin {
     private void discover() {
         if (stopped || !wanted) return;
         discovering = true;
-        pendingEvent = null;
-        host.haUnsubscribe(WATCH_KEY);
+        unsubscribeWatch();
         final int attempt = ++generation;
         String template = Providers.discovery(skipRechargeable, ignoreLabel, useNotes);
         host.haSubscribe(DISCOVERY_KEY, renderTemplate(template), (ok, data, error) -> run(() -> {
@@ -350,26 +382,30 @@ public final class BatteryPlugin implements KioskPlugin {
 
     private void subscribeWatch() {
         if (stopped || !wanted || ids.isEmpty()) return;
+        unsubscribeWatch();
         final int attempt = ++generation;
-        String template = Providers.watch(ids, useNotes);
-        host.haSubscribe(WATCH_KEY, renderTemplate(template), (ok, data, error) -> run(() -> {
-            if (attempt != generation) return;
-            if (ok) {
-                failures = 0;
-                host.log("Battery: watch subscription accepted");
-            } else {
-                host.status("Battery: could not follow the battery readings: " + error, true);
-                scheduleRetry();
-            }
-        }));
+        java.util.List<java.util.List<String>> chunks = Providers.chunks(ids);
+        watchChunks = chunks.size();
+        for (int i = 0; i < chunks.size(); i++) {
+            String template = Providers.watch(chunks.get(i), useNotes);
+            host.haSubscribe(WATCH_PREFIX + i, renderTemplate(template), (ok, data, error) -> run(() -> {
+                if (attempt != generation) return;
+                if (ok) {
+                    failures = 0;
+                } else {
+                    host.status("Battery: could not follow the battery readings: " + error, true);
+                    scheduleRetry();
+                }
+            }));
+        }
+        host.log("Battery: following " + ids.size() + " batteries in " + watchChunks + " subscriptions");
     }
 
     /** Ends the current subscriptions, if any, and starts discovery again with the current settings. */
     private void restart() {
         generation++;
         discovering = false;
-        pendingEvent = null;
-        host.haUnsubscribe(WATCH_KEY);
+        unsubscribeWatch();
         host.haUnsubscribe(DISCOVERY_KEY);
         discover();
     }

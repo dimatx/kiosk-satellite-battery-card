@@ -178,7 +178,7 @@
                       },
                       {
                         "type": "text",
-                        "text": "=str(round(num(battery.level))) + '%' + for_text",
+                        "text": "=str(round(num(battery.level))) + '%' + for_text + ((battery.type ?? '') != '' ? ' · ' + battery.type : '')",
                         "size": "=size.state",
                         "max_lines": 1,
                         "color": "=skin.muted"
@@ -232,7 +232,7 @@
               "let": {
                 "minutes": "=num(battery.since_ms ?? 0) > 0 ? max(0, -minutes_until(battery.since_ms) + tick * 0) : null",
                 "for_text": "=minutes == null ? '' : minutes < 1 ? ' just now' : minutes < 60 ? ' for ' + str(minutes) + 'm' : minutes < 2880 ? ' for ' + str(floor(minutes / 60)) + 'h' : ' for ' + str(floor(minutes / 1440)) + 'd'",
-                "detail": "=battery.kind == 'b' ? 'Reports low' + for_text : str(round(num(battery.level))) + '%' + for_text"
+                "detail": "=(battery.kind == 'b' ? 'Reports low' + for_text : str(round(num(battery.level))) + '%' + for_text) + ((battery.type ?? '') != '' ? ' · ' + battery.type : '')"
               },
               "child": {
                 "type": "row",
