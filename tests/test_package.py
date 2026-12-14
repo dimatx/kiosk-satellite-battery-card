@@ -46,10 +46,10 @@ class PackageTest(unittest.TestCase):
         self.assertEqual(settings["ignore_label"]["type"], "string")
         self.assertEqual(settings["ignore_label"]["default"], "battery_ignore")
         self.assertEqual(settings["rechargeables"]["type"], "boolean")
-        self.assertEqual(settings["rechargeables"]["title"], "Leave out rechargeables")
+        self.assertEqual(settings["rechargeables"]["title"], "Leave out rechargeable devices")
         self.assertEqual(settings["rechargeables"]["default"], True)
-        self.assertEqual(settings["rechargeables"]["description"],
-                         "Phones and devices Battery Notes marks as rechargeable.")
+        # Battery Notes is optional: no setting title may imply it is required.
+        self.assertNotIn("Battery Notes", settings["rechargeables"]["title"])
         for setting in manifest["settings"]:
             self.assertNotIn("group", setting)
 

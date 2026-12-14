@@ -4,7 +4,7 @@
   "id": "ks-battery-card",
   "name": "Battery card",
   "icon": "icon.png",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "minAndroidSdk": 24,
   "minAppVersion": "2026.12.10",
   "entryClass": "dimatx.ksbattery.BatteryPlugin",
@@ -20,16 +20,16 @@
     {
       "key": "rechargeables",
       "type": "boolean",
-      "title": "Leave out rechargeables",
+      "title": "Leave out rechargeable devices",
       "default": true,
-      "description": "Phones and devices Battery Notes marks as rechargeable."
+      "description": "Phones, tablets, cars and other devices with a charging sensor. Devices Battery Notes marks as rechargeable are left out too."
     },
     {
       "key": "ignore_label",
       "type": "string",
       "title": "Ignore label",
       "default": "battery_ignore",
-      "description": "Batteries whose entity or device has this Home Assistant label are left out."
+      "description": "Batteries whose device or entity has this Home Assistant label are left out."
     }
   ],
   "dashboard": {
@@ -79,7 +79,7 @@
           {
             "key": "use_device_thresholds",
             "type": "switch",
-            "name": "Use each battery's own low threshold",
+            "name": "Use Battery Notes thresholds, if available",
             "default": true
           },
           {

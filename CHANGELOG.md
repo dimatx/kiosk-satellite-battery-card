@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1
+
+- Battery Notes is optional, and the settings now say so: **Leave out rechargeable devices** (phones, tablets, cars and other devices with a charging sensor, plus devices Battery Notes marks as rechargeable) and **Use Battery Notes thresholds, if available**. The README describes Battery Notes as an optional extra. No behavior changes.
+
 ## 0.2.0
 
 - Counts only batteries of physical devices. Summary sensors (such as Entity Availability's "any low battery"), template sensors and composite trackers are left out, and so are rechargeable devices with a charging entity (tablets, cars, robot vacuums) while **Leave out rechargeables** is on.
