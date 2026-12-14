@@ -4,7 +4,7 @@
   "id": "ks-battery-card",
   "name": "Battery card",
   "icon": "icon.png",
-  "version": "0.4.4",
+  "version": "0.5.0",
   "minAndroidSdk": 24,
   "minAppVersion": "2026.12.10",
   "entryClass": "dimatx.ksbattery.BatteryPlugin",
@@ -105,7 +105,7 @@
           {
             "key": "alert_background",
             "type": "select",
-            "name": "Low / critical / unknown",
+            "name": "Low / critical / silent",
             "default": "icon",
             "options": [
               {
@@ -121,7 +121,7 @@
           {
             "key": "show_unknown",
             "type": "switch",
-            "name": "Count batteries that stopped reporting",
+            "name": "Count silent batteries",
             "default": true
           }
         ]

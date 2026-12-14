@@ -22,11 +22,11 @@ The card looks like a native tile: a battery icon in a tinted disc, the card's n
 | Every battery is fine | Green | `All batteries OK` |
 | Any battery at or below **Critical** | Red | Their names on wide cards, otherwise `1 critical` |
 | Any battery at or below **Low** | Amber | Their names on wide cards, otherwise `3 low` |
-| A battery stopped reporting | Amber | `1 unknown` (can be turned off) |
+| A battery has been silent for a day | Amber | `1 silent` (can be turned off) |
 | No batteries found | Amber | `No batteries found`, never shown as all-clear |
 | Home Assistant unreachable | Gray | `Home Assistant unreachable` |
 
-Tap the card for the details: the counts, then the batteries grouped as **Critical**, **Low** and **Unknown**, each with its level and how long it has been that way. With Battery Notes, each row also shows the battery type. Tap a row to open the battery in Home Assistant.
+Tap the card for the details: the counts, then the batteries grouped as **Critical**, **Low** and **Silent**, each with its level and how long it has been that way. With Battery Notes, each row also shows the battery type. Tap a row to open the battery in Home Assistant.
 
 ## Settings
 
@@ -38,8 +38,8 @@ Each card has its own settings, in the dashboard editor:
 | **Low at or below (%)** | 20 | 5–50% |
 | **Critical at or below (%)** | 10 | 5–50%. A battery that only reports low or OK is never critical. |
 | **All batteries OK** | Green icon only | Or **Entire card green** |
-| **Low / critical / unknown** | Colored icon only | Or **Entire card colored** |
-| **Count batteries that stopped reporting** | On | |
+| **Low / critical / silent** | Colored icon only | Or **Entire card colored** |
+| **Count silent batteries** | On | Unavailable for a day; see below. |
 
 The plugin settings, in Plugin Manager, apply to every Battery card on the kiosk:
 
@@ -65,8 +65,13 @@ The plugin's status line in Plugin Manager says whether Battery Notes was found.
 Every entity with the battery device class, a percentage or an on/off low-battery sensor, that belongs to a physical device. The card leaves out on its own:
 
 - entities without a device or on a service device: template sensors, groups and summaries such as "any low battery";
+- home batteries: every battery of a device the Energy dashboard stores energy in, such as a Powerwall, which runs down on purpose;
 - hidden entities and phones (the Home Assistant companion app);
 - an on/off low sensor when the same device reports a percentage.
+
+### Silent batteries
+
+An empty battery often says nothing at all: its sensor turns `unavailable`. The card counts such a battery as **silent** once it has been unavailable for a full day, and shows **No reading for 2d** in the popup. A restart of Home Assistant or a reload of an integration makes sensors unavailable for a moment, and a sleepy device can be out of reach for hours, so none of that shows up. Not silent either: `unknown` (a sleepy device after a restart), a battery whose integration is not loaded, and a battery whose device still reports through another of its battery sensors. This follows [Spook](https://spook.boo/batteries-card)'s rules.
 
 A battery is named after its device; a device with several names each one, such as **Weather station · backup**. New batteries appear within 15 minutes, or ten seconds after a device or entity is added.
 

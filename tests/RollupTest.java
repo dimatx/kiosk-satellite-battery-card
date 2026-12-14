@@ -13,8 +13,9 @@ public final class RollupTest {
 
     public static void main(String[] args) throws Exception {
         rowsFollowTheBandsACardCanSet();
-        aMissingReadingIsUnknownNotHealthy();
-        anUnreadableLevelIsUnknown();
+        aMissingReadingWaitsForRediscovery();
+        aBatteryIsSilentOnlyWhenUnavailableForADay();
+        homeBatteriesComeFromTheEnergySettings();
         binarySensorsOnlyCountWhenOn();
         aHigherDeviceThresholdKeepsTheRow();
         rowsAreOrderedAndCapped();
@@ -63,37 +64,79 @@ public final class RollupTest {
         Map<String, Object> data = Rollup.build(discovery, watch);
         check("state", "ready", data.get("state"));
         check("total", 6, data.get("total"));
-        check("unknown", 1, data.get("unknown"));
+        check("nothing silent", 0, data.get("unknown"));
         List<Map<String, Object>> rows = (List<Map<String, Object>>) data.get("rows");
-        check("rows", 5, rows.size());
+        check("rows", 4, rows.size());
         check("lowest first", "C", rows.get(0).get("name"));
         check("then the next", "B", rows.get(1).get("name"));
         check("then the highest kept", "A", rows.get(2).get("name"));
         check("a low binary is a row", "F", rows.get(3).get("name"));
         check("a healthy binary is not", 0, count(rows, "E"));
-        check("unknown last", "D", rows.get(4).get("name"));
-        check("unknown is flagged", true, rows.get(4).get("missing"));
+        check("a battery missing from the render is not", 0, count(rows, "D"));
     }
 
     @SuppressWarnings("unchecked")
-    private static void aMissingReadingIsUnknownNotHealthy() throws Exception {
+    private static void aMissingReadingWaitsForRediscovery() throws Exception {
         String discovery = discovered(battery("sensor.a", "A", "n"), battery("sensor.b", "B", "n"));
         Map<String, Object> data = Rollup.build(discovery, watched(reading("sensor.a", "80.0", "80", "null", 1)));
-        List<Map<String, Object>> rows = (List<Map<String, Object>>) data.get("rows");
-        check("only the missing one is published", 1, rows.size());
-        check("missing", true, rows.get(0).get("missing"));
-        check("unknown count", 1, data.get("unknown"));
-        check("never all clear", "ready", data.get("state"));
+        check("nothing published", 0, ((List<?>) data.get("rows")).size());
+        check("nothing silent", 0, data.get("unknown"));
+        check("still ready", "ready", data.get("state"));
+    }
+
+    private static String device(String id, String name, String kind, String device) {
+        return "[\"" + id + "\",\"" + name + "\",\"" + kind + "\",\"" + device + "\"]";
     }
 
     @SuppressWarnings("unchecked")
-    private static void anUnreadableLevelIsUnknown() throws Exception {
-        String discovery = discovered(battery("sensor.a", "A", "n"));
-        Map<String, Object> data = Rollup.build(discovery, watched(reading("sensor.a", "null", "unavailable", "null", 1)));
+    private static void aBatteryIsSilentOnlyWhenUnavailableForADay() throws Exception {
+        long now = 10L * Rollup.SILENT_AFTER_MS;
+        long dayAgo = now - Rollup.SILENT_AFTER_MS - 60_000;
+        long hourAgo = now - 3_600_000;
+        String discovery = discovered(
+            device("sensor.gone", "Gone", "n", "d1"), device("sensor.restart", "Restart", "n", "d2"),
+            device("sensor.sleepy", "Sleepy", "n", "d3"), device("sensor.restored", "Restored", "n", "d4"),
+            device("sensor.ws_backup", "Backup", "n", "d5"), device("sensor.ws_cap", "Capacitor", "n", "d5"),
+            device("binary_sensor.door", "Door", "b", "d6"));
+        String watch = "{\"rows\":["
+            + "[\"sensor.gone\",null,\"unavailable\",null," + dayAgo + ",null,false],"
+            + "[\"sensor.restart\",null,\"unavailable\",null," + hourAgo + ",null,false],"
+            + "[\"sensor.sleepy\",null,\"unknown\",null," + dayAgo + ",null,false],"
+            + "[\"sensor.restored\",null,\"unavailable\",null," + dayAgo + ",null,true],"
+            + "[\"sensor.ws_backup\",null,\"unavailable\",null," + dayAgo + ",null,false],"
+            + "[\"sensor.ws_cap\",80,\"80\",null,1,null,false],"
+            + "[\"binary_sensor.door\",null,\"unavailable\",null," + dayAgo + ",null,false]]}";
+        Map<String, Object> data = Rollup.build(discovery, watch, now);
         List<Map<String, Object>> rows = (List<Map<String, Object>>) data.get("rows");
-        check("unknown row", 1, rows.size());
-        check("missing is false", false, rows.get(0).get("missing"));
-        check("unknown counted", 1, data.get("unknown"));
+        check("a day unavailable is silent", true, rows.get(0).get("silent"));
+        check("a binary can be silent", 1, count(rows, "Door"));
+        check("an hour unavailable is published, for the card to count later", 1, count(rows, "Restart"));
+        check("only a day or more counts now", 2, data.get("unknown"));
+        check("unknown is a sleepy device, not silent", 0, count(rows, "Sleepy"));
+        check("restored is the integration, not the battery", 0, count(rows, "Restored"));
+        check("a device that still reports is fine", 0, count(rows, "Backup"));
+        check("silent rows last", "Restart", rows.get(rows.size() - 1).get("name"));
+    }
+
+    private static void homeBatteriesComeFromTheEnergySettings() {
+        Map<String, Object> battery = new HashMap<>();
+        battery.put("type", "battery");
+        battery.put("stat_energy_from", "sensor.powerwall_out");
+        battery.put("stat_energy_to", "sensor.powerwall_in");
+        battery.put("power_config", java.util.Collections.singletonMap("stat_rate", "sensor.powerwall_power"));
+        Map<String, Object> grid = new HashMap<>();
+        grid.put("type", "grid");
+        grid.put("stat_energy_from", "sensor.grid");
+        Map<String, Object> prefs = new HashMap<>();
+        prefs.put("energy_sources", Arrays.asList(grid, battery));
+        List<String> names = Providers.homeBatteryNames(prefs);
+        check("battery sources only", 3, names.size());
+        if (!names.contains("sensor.powerwall_power")) fail("nested names are missed");
+        if (names.contains("sensor.grid")) fail("a grid source is a home battery");
+        check("no energy settings", 0, Providers.homeBatteryNames(null).size());
+        String template = Providers.discovery(true, "", true, Arrays.asList("sensor.powerwall_out", "x') or ('x", "tesla:import"));
+        if (!template.contains("['sensor.powerwall_out'] | map('device_id')")) fail("home batteries: " + template);
+        if (!template.contains("or did in home")) fail("home battery devices are not left out");
     }
 
     @SuppressWarnings("unchecked")
@@ -211,23 +254,24 @@ public final class RollupTest {
         if (template.contains("in states")) fail("`in states` is false for every entity");
         if (!template.contains("battery_low_threshold")) fail("watch drops the device threshold");
         if (!template.contains("last_changed")) fail("watch drops the last change");
+        if (!template.contains("st.attributes.restored")) fail("watch drops the restored flag");
         if (!template.contains("to_json")) fail("watch does not emit JSON");
     }
 
     private static void discoverySkipsMirrorsPhonesAndRechargeables() {
-        String strict = Providers.discovery(true, "battery_ignore", true);
+        String strict = Providers.discovery(true, "battery_ignore", true, new ArrayList<>());
         for (String needed : Arrays.asList("device_class == 'battery'", "integration_entities('battery_notes')",
                 "integration_entities('mobile_app')", "entry_type') == 'service'", "is_hidden_entity",
                 "label_entities('battery_ignore')", "label_devices('battery_ignore')",
-                "'battery_charging'", "did in ns.recharge", "rejectattr('1', 'in', ns.numeric)", "to_json")) {
+                "'battery_charging'", "did in ns.recharge", "rejectattr('1', 'in', ns.numeric)", "did[:8]", "to_json")) {
             if (!strict.contains(needed)) fail("discovery is missing " + needed);
         }
-        String relaxed = Providers.discovery(false, "battery_ignore", true);
+        String relaxed = Providers.discovery(false, "battery_ignore", true, new ArrayList<>());
         if (relaxed.contains("did in ns.recharge")) fail("discovery still filters rechargeables when the setting is off");
         if (!relaxed.contains("integration_entities('mobile_app')")) fail("phones are not left out");
-        if (Providers.discovery(true, "", true).contains("label_entities(")) fail("an empty ignore label still filters");
+        if (Providers.discovery(true, "", true, new ArrayList<>()).contains("label_entities(")) fail("an empty ignore label still filters");
         // Battery Notes off: its entities are left out entirely and its thresholds are not read.
-        String noNotes = Providers.discovery(true, "battery_ignore", false);
+        String noNotes = Providers.discovery(true, "battery_ignore", false, new ArrayList<>());
         if (!noNotes.contains(" or note ")) fail("Battery Notes entities are not left out when the switch is off");
         if (!noNotes.contains("{% elif false and")) fail("Battery Notes mirrors are still used when the switch is off");
         if (!strict.contains("notes=(notes | count > 0)")) fail("discovery does not report whether Battery Notes is installed");

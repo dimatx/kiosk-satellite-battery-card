@@ -7,15 +7,18 @@ import java.util.List;
  * Home Assistant template (Jinja) builders.
  *
  * <p>Discovery is one short-lived template that finds every battery reading in Home Assistant by
- * its {@code battery} device class and renders a compact list of {@code [entity_id, name, kind]}:
- * {@code n} for a numeric level sensor, {@code b} for a binary low sensor. Battery Notes adds a
+ * its {@code battery} device class and renders a compact list of
+ * {@code [entity_id, name, kind, device]}: {@code n} for a numeric level sensor, {@code b} for a
+ * binary low sensor, and the first characters of the device ID, enough to tell a home's devices
+ * apart while keeping a large home's render small. Battery Notes adds a
  * {@code battery_low_threshold} attribute to its own mirror sensor ({@code <device>_battery_plus})
  * on the same device as the original reading; the mirror carries the threshold for the card, so
  * the original reading on that device is skipped instead of appearing twice. See
  * {@link #discovery} for what else is left out.
  *
  * <p>The watch template names the discovered entities explicitly and renders one row per entity
- * that still exists: {@code [entity_id, level_or_null, state, low_threshold_or_null, since_ms]}.
+ * that still exists: {@code [entity_id, level_or_null, state, low_threshold_or_null, since_ms,
+ * type_or_null, restored]}.
  * Naming them keeps the listener list exact, so Home Assistant renders again only when one of
  * these readings changes. An entity removed between discovery and a render simply drops out; the
  * plugin treats a discovered entity that is missing from a render as unknown.
@@ -55,17 +58,28 @@ final class Providers {
      * composite trackers and summaries such as Entity Availability's "any low battery"), hidden
      * entities, phones (the companion app), Battery Notes' own low binaries (or, with {@code useNotes}
  * off, every Battery Notes entity, so nothing is counted twice), and anything carrying
-     * the ignore label on the entity or its device. With {@code skipRechargeable}, a device Battery
+     * the ignore label on the entity or its device, and every battery of a device the Energy
+     * dashboard stores energy in ({@code homeBatteries}: what its battery sources name; such a
+     * battery runs down on purpose). With {@code skipRechargeable}, a device Battery
      * Notes marks as rechargeable, or one with a charging entity (tablets, cars, vacuums), is left
      * out too.
      */
-    static String discovery(boolean skipRechargeable, String ignoreLabel, boolean useNotes) {
+    static String discovery(boolean skipRechargeable, String ignoreLabel, boolean useNotes,
+            List<String> homeBatteries) {
         String label = labelId(ignoreLabel);
+        StringBuilder home = new StringBuilder("[");
+        for (String name : homeBatteries) {
+            if (!name.matches("[a-z0-9_]+\\.[a-z0-9_]+")) continue;
+            if (home.length() > 1) home.append(',');
+            home.append('\'').append(name).append('\'');
+        }
+        home.append(']');
         return "{% set ns = namespace(rows=[], mirrors=[], recharge=[], found=[], numeric=[]) %}"
             + "{% set all = (states.sensor | list) + (states.binary_sensor | list) %}"
             + "{% set mobiles = integration_entities('mobile_app') %}"
             + "{% set notes = integration_entities('battery_notes') %}"
             + "{% set ignored = " + (label.isEmpty() ? "[]" : "label_entities('" + label + "')") + " %}"
+            + "{% set home = " + home + " | map('device_id') | select | list %}"
             + "{% set ignored_devices = " + (label.isEmpty() ? "[]" : "label_devices('" + label + "')") + " %}"
             // First pass: devices whose Battery Notes mirror carries the reading, and rechargeables.
             + "{% for s in all if s.attributes.device_class in ['battery', 'battery_charging'] %}"
@@ -84,7 +98,7 @@ final class Providers {
             + "{% set did = device_id(id) %}"
             + "{% set note = id in notes %}"
             + "{% set skip = not did or device_attr(did, 'entry_type') == 'service'"
-            + " or is_hidden_entity(id) or id in mobiles or id in ignored or did in ignored_devices"
+            + " or is_hidden_entity(id) or id in mobiles or id in ignored or did in ignored_devices or did in home"
             + (useNotes ? " or (note and id.startswith('binary_sensor.'))" : " or note")
             + " or (did in ns.mirrors and not note)"
             + (skipRechargeable
@@ -112,7 +126,7 @@ final class Providers {
             + "{% set name = device ~ ' \\u00b7 ' ~ name[(device | length) + 1:] %}{% endif %}"
             + "{% if name == '' %}{% set name = device or id %}{% endif %}"
             + "{% endif %}"
-            + "{% set ns.rows = ns.rows + [[id, name, 'b' if id.startswith('binary_sensor.') else 'n']] %}"
+            + "{% set ns.rows = ns.rows + [[id, name, 'b' if id.startswith('binary_sensor.') else 'n', did[:8]]] %}"
             + "{% endfor %}"
             + "{{ dict(rows=ns.rows, notes=(notes | count > 0)) | to_json }}";
     }
@@ -170,9 +184,42 @@ final class Providers {
                 + "{% set kind = state_attr(id,'battery_type_and_quantity') %}"
                 : "{% set low = none %}{% set kind = none %}")
             + "{% set ns.rows = ns.rows + [[id, level, st.state, (low | float(none)),"
-            + " ((as_timestamp(st.last_changed, 0) * 1000) | int), kind]] %}"
+            + " ((as_timestamp(st.last_changed, 0) * 1000) | int), kind,"
+            + " (st.attributes.restored | default(false)) == true]] %}"
             + "{% endif %}"
             + "{% endfor %}"
             + "{{ dict(rows=ns.rows) | to_json }}";
+    }
+
+    /**
+     * What the Energy dashboard's battery sources name (an {@code energy/get_prefs} result): every
+     * {@code stat_*} and {@code entity_*} value, at any depth, the way Spook finds home batteries.
+     */
+    static List<String> homeBatteryNames(Object prefs) {
+        List<String> names = new java.util.ArrayList<>();
+        if (!(prefs instanceof java.util.Map)) return names;
+        Object sources = ((java.util.Map<?, ?>) prefs).get("energy_sources");
+        if (!(sources instanceof List)) return names;
+        for (Object source : (List<?>) sources) {
+            if (source instanceof java.util.Map && "battery".equals(((java.util.Map<?, ?>) source).get("type"))) {
+                collectNames(source, names);
+            }
+        }
+        return names;
+    }
+
+    private static void collectNames(Object value, List<String> names) {
+        if (value instanceof List) {
+            for (Object item : (List<?>) value) collectNames(item, names);
+        } else if (value instanceof java.util.Map) {
+            for (java.util.Map.Entry<?, ?> entry : ((java.util.Map<?, ?>) value).entrySet()) {
+                String key = String.valueOf(entry.getKey());
+                if ((key.startsWith("stat_") || key.startsWith("entity_")) && entry.getValue() instanceof String) {
+                    if (!names.contains(entry.getValue())) names.add((String) entry.getValue());
+                } else {
+                    collectNames(entry.getValue(), names);
+                }
+            }
+        }
     }
 }

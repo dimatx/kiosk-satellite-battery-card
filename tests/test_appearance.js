@@ -7,6 +7,9 @@ const root = join(__dirname, "..");
 const summary = JSON.parse(readFileSync(join(root, "assets", "cards", "battery.json")));
 const popup = JSON.parse(readFileSync(join(root, "assets", "cards", "battery-details.json")));
 
+const DAY_OLD = 111;
+const HOUR_OLD = 222;
+
 const helpers = {
   str: (v) => String(v),
   num: (v) => (v == null || Number.isNaN(Number(v)) ? null : Number(v)),
@@ -19,7 +22,8 @@ const helpers = {
   alpha: (c, v) => `alpha(${c},${v})`,
   filter: (list, fn) => (list ?? []).filter(fn),
   map: (list, fn) => (list ?? []).map(fn),
-  minutes_until: () => -125,
+  // Ages by since_ms: a silent battery a day old, one an hour old, anything else 2h05m.
+  minutes_until: (t) => (t === DAY_OLD ? -1500 : t === HOUR_OLD ? -60 : -125),
 };
 
 // The template expressions are a subset of JavaScript expressions, so evaluate them as such.
@@ -57,7 +61,8 @@ const row = (name, level, extra = {}) => ({
 const ok = { state: "ready", stale: false, total: 120, rows: [], rows_overflow: 0, unknown: 0 };
 const critical = { ...ok, rows: [row("Kitchen", 5)] };
 const low = { ...ok, rows: [row("Kitchen", 15)] };
-const unknown = { ...ok, rows: [{ ...row("Kitchen", 0), missing: true, level: undefined, state: "" }] };
+const silentRow = (name, since_ms = DAY_OLD) => ({ ...row(name, 0), silent: true, level: undefined, state: "unavailable", since_ms });
+const unknown = { ...ok, rows: [silentRow("Kitchen")] };
 
 test("reads like a native tile: title first, short status second, battery icon by state", () => {
   const c = card(ok);
@@ -104,7 +109,7 @@ test("critical is red; low and unknown are amber", () => {
   // A battery that stopped reporting needs a look, like the Uptime card's unknown: amber.
   assert.equal(card(unknown).color, "#ffb300");
   assert.equal(card(unknown).n_unknown, 1);
-  assert.equal(card(unknown).verdict, "1 unknown");
+  assert.equal(card(unknown).verdict, "1 silent");
   // Small cards name only the most serious group; the popup header has the full counts.
   assert.equal(card({ ...ok, rows: [row("Kitchen", 15), row("Hall", 5)] }).verdict, "1 critical");
 });
@@ -141,6 +146,19 @@ test("settings move the bands", () => {
   assert.equal(card({ ...ok, rows: [row("Kitchen", 30)] }, { low: 20 }).n_low, 0);
   assert.equal(card({ ...ok, rows: [row("Kitchen", 15)] }, { critical: 20 }).n_crit, 1);
   assert.equal(card({ ...ok, rows: [row("Kitchen", 15)] }, { critical: 20 }).n_low, 0);
+});
+
+test("a battery counts as silent only after a day unavailable, like Spook", () => {
+  // A restart or an integration reload makes sensors unavailable for a moment: not an empty battery.
+  const fresh = { ...ok, rows: [silentRow("Kitchen", HOUR_OLD)] };
+  assert.equal(card(fresh).n_unknown, 0);
+  assert.equal(card(fresh).healthy, true);
+  assert.equal(popupScope(fresh).n_unknown, 0);
+  assert.equal(card(unknown).n_unknown, 1);
+  // No known age is never counted.
+  assert.equal(card({ ...ok, rows: [silentRow("Kitchen", 0)] }).n_unknown, 0);
+  // Only rows the rollup marks silent count, not every row without a level.
+  assert.equal(card({ ...ok, rows: [{ ...row("Kitchen", 0), level: undefined, state: "unknown", since_ms: DAY_OLD }] }).n_unknown, 0);
 });
 
 test("unknown can be left out of the count", () => {
@@ -229,17 +247,17 @@ test("popup header counts every battery, most serious first", () => {
   const rows = [
     row("Garage", 5),
     row("Hallway", 15), row("Kitchen", 18), row("Cellar", 19),
-    { ...row("Attic", 0), missing: true, level: undefined, state: "" },
-    { ...row("Shed", 0), missing: true, level: undefined, state: "" },
+    silentRow("Attic"),
+    silentRow("Shed"),
   ];
   const scope = popupScope({ ...ok, total: 124, rows });
-  assert.equal(scope.counts, "1 critical · 3 low · 2 unknown · 118 OK");
+  assert.equal(scope.counts, "1 critical · 3 low · 2 silent · 118 OK");
   const header = popup.child.children.find((child) => child.let && child.let.header);
-  assert.equal(evaluate(header.text, lets(header, scope)), "1 critical · 3 low · 2 unknown · 118 OK");
+  assert.equal(evaluate(header.text, lets(header, scope)), "1 critical · 3 low · 2 silent · 118 OK");
 });
 
 test("popup groups critical, low and unknown, with the right counts", () => {
-  const rows = [row("Garage", 5), row("Hallway", 15), { ...row("Attic", 0), missing: true, level: undefined, state: "" }];
+  const rows = [row("Garage", 5), row("Hallway", 15), silentRow("Attic")];
   const scope = popupScope({ ...ok, total: 40, rows });
   assert.equal(scope.n_crit, 1);
   assert.equal(scope.n_low, 1);
@@ -250,7 +268,7 @@ test("popup groups critical, low and unknown, with the right counts", () => {
     .flatMap((child) => child.children)
     .filter((child) => child.type === "text" && (child.visible === undefined || evaluate(child.visible, scope)))
     .map((child) => evaluate(child.text, scope));
-  assert.deepEqual(headers, ["Critical · 1", "Low · 1", "Unknown · 1"]);
+  assert.deepEqual(headers, ["Critical · 1", "Low · 1", "Silent · 1"]);
 });
 
 test("popup row shows the level, the age and opens the entity", () => {
@@ -267,7 +285,7 @@ test("popup row shows the level, the age and opens the entity", () => {
   assert.equal(evaluate(template.tap.entity, first), "sensor.garage");
 });
 
-test("popup row for a binary and for a missing battery explain themselves", () => {
+test("popup row for a binary and for a silent battery explain themselves", () => {
   const binaryRow = { ...row("Freezer", 0), kind: "b", level: undefined, state: "on" };
   const scope = popupScope({ ...ok, total: 4, rows: [binaryRow] });
   const lowBlock = popup.child.children
@@ -277,7 +295,7 @@ test("popup row for a binary and for a missing battery explain themselves", () =
   const lowRow = lets(lowBlock.template, { ...scope, battery: binaryRow, minutes_until: () => -30 });
   assert.equal(evaluate(lowBlock.template.child.children[1].children[1].text, lowRow), "Reports low for 30m");
 
-  const missingRow = { ...row("Attic", 0), missing: true, level: undefined, state: "" };
+  const missingRow = silentRow("Attic");
   const missingScope = popupScope({ ...ok, total: 4, rows: [missingRow] });
   const unknownBlock = popup.child.children
     .filter((child) => child.type === "column")
@@ -285,7 +303,7 @@ test("popup row for a binary and for a missing battery explain themselves", () =
     .find((child) => child.type === "repeat" && child.items === "=slice(unknown_rows, 0, 50)");
   const unknownRow = lets(unknownBlock.template, { ...missingScope, battery: missingRow });
   assert.equal(evaluate(unknownBlock.template.child.children[1].children[1].text, unknownRow),
-    "Not reporting to Home Assistant");
+    "No reading for 25h");
 });
 
 test("popup says all batteries are OK when nothing is wrong", () => {

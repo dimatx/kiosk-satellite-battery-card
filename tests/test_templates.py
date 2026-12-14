@@ -51,7 +51,7 @@ class TemplatesTest(unittest.TestCase):
         self.assertIn('"items": "=slice(unknown_rows, 0, 50)"', text)
         self.assertIn("more-info", text)
         self.assertIn("All batteries OK", text)
-        for header in ("'Critical · '", "'Low · '", "'Unknown · '"):
+        for header in ("'Critical · '", "'Low · '", "'Silent · '"):
             self.assertIn(header, text)
 
     def test_status_line_fits_the_tile(self):

@@ -18,13 +18,13 @@
     "tick": "=now.minute",
     "crit": "=filter(rows, r => num(r.level) != null && num(r.level) <= critical)",
     "lows": "=filter(rows, r => r.kind == 'b' && r.state == 'on' || (num(r.level) != null && num(r.level) > critical && num(r.level) <= (num(r.low_threshold) != null ? max(low, num(r.low_threshold)) : low)))",
-    "unknown_rows": "=show_unknown ? filter(rows, r => (r.missing ?? false) || (r.kind == 'b' ? (r.state != 'on' && r.state != 'off') : num(r.level) == null)) : []",
+    "unknown_rows": "=show_unknown ? filter(rows, r => (r.silent ?? false) && num(r.since_ms ?? 0) > 0 && -minutes_until(r.since_ms) + tick * 0 >= 1440) : []",
     "n_crit": "=len(crit)",
     "n_low": "=len(lows)",
     "n_unknown": "=len(unknown_rows)",
     "n_ok": "=max(0, total - n_crit - n_low - n_unknown)",
     "all_ok": "=state == 'ready' && !stale && n_crit == 0 && n_low == 0 && n_unknown == 0",
-    "counts": "=join(filter([n_crit > 0 ? str(n_crit) + ' critical' : '', n_low > 0 ? str(n_low) + ' low' : '', n_unknown > 0 ? str(n_unknown) + ' unknown' : '', state == 'ready' ? str(n_ok) + ' OK' : ''], s => s != ''), ' · ')"
+    "counts": "=join(filter([n_crit > 0 ? str(n_crit) + ' critical' : '', n_low > 0 ? str(n_low) + ' low' : '', n_unknown > 0 ? str(n_unknown) + ' silent' : '', state == 'ready' ? str(n_ok) + ' OK' : ''], s => s != ''), ' · ')"
   },
   "child": {
     "type": "column",
@@ -295,7 +295,7 @@
         "children": [
           {
             "type": "text",
-            "text": "='Unknown · ' + str(n_unknown)",
+            "text": "='Silent · ' + str(n_unknown)",
             "size": "=size.state",
             "weight": "semibold",
             "color": "=skin.muted"
@@ -319,7 +319,8 @@
                 "entity": "=battery.id"
               },
               "let": {
-                "detail": "=(battery.missing ?? false) ? 'Not reporting to Home Assistant' : battery.kind == 'b' ? 'State: ' + (battery.state ?? 'unknown') : 'No level reported'"
+                "minutes": "=max(0, -minutes_until(battery.since_ms) + tick * 0)",
+                "detail": "='No reading for ' + (minutes < 2880 ? str(floor(minutes / 60)) + 'h' : str(floor(minutes / 1440)) + 'd')"
               },
               "child": {
                 "type": "row",

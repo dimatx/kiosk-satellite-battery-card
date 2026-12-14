@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.0
+
+- **Silent batteries, as Spook judges them.** A battery counts as silent, not unknown, only after its sensor has been `unavailable` for a full day, so a Home Assistant restart or an integration reload no longer shows up on the card. `unknown`, restored states (integration not loaded) and a battery whose device still reports through another battery sensor never count. The card says `1 silent`; the popup group is **Silent** with **No reading for 2d**.
+- **Home batteries are left out.** Every battery of a device the Energy dashboard stores energy in, such as a Powerwall, runs down on purpose and is no longer counted.
+- Card settings renamed to match: **Low / critical / silent** and **Count silent batteries**; saved values carry over.
+
 ## 0.4.4
 
 - README: the screenshot at the top shows the details popup beside the cards. No plugin changes.

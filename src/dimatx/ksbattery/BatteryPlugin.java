@@ -60,6 +60,8 @@ public final class BatteryPlugin implements KioskPlugin {
     private String ignoreLabel = "battery_ignore";
     private boolean useNotes = true;
     private boolean notesFound;
+    /** What the Energy dashboard's battery sources name, read before each discovery. */
+    private List<String> homeBatteries = new ArrayList<>();
     private String discoveryJson;
     private List<String> ids = new ArrayList<>();
     private boolean discovering;
@@ -366,7 +368,24 @@ public final class BatteryPlugin implements KioskPlugin {
         discovering = true;
         unsubscribeWatch();
         final int attempt = ++generation;
-        String template = Providers.discovery(skipRechargeable, ignoreLabel, useNotes);
+        // Home batteries (the Energy dashboard's battery sources) run down on purpose. Without the
+        // energy integration, or if the read fails, discovery goes on with the last list known.
+        Map<String, Object> prefs = new HashMap<>();
+        prefs.put("type", "energy/get_prefs");
+        try {
+            host.haCall(prefs, (ok, data, error) -> run(() -> {
+                if (attempt != generation) return;
+                if (ok) homeBatteries = Providers.homeBatteryNames(data);
+                subscribeDiscovery(attempt);
+            }));
+        } catch (Throwable unsupported) {
+            subscribeDiscovery(attempt);
+        }
+    }
+
+    private void subscribeDiscovery(int attempt) {
+        if (stopped || !wanted || attempt != generation) return;
+        String template = Providers.discovery(skipRechargeable, ignoreLabel, useNotes, homeBatteries);
         host.haSubscribe(DISCOVERY_KEY, renderTemplate(template), (ok, data, error) -> run(() -> {
             if (attempt != generation) return;
             if (ok) {
@@ -462,7 +481,7 @@ public final class BatteryPlugin implements KioskPlugin {
         Object unknown = data.get("unknown");
         int unknownCount = unknown instanceof Number ? ((Number) unknown).intValue() : 0;
         return "Battery: " + count + (count == 1 ? " battery" : " batteries")
-            + (unknownCount > 0 ? ", " + unknownCount + " unknown" : "");
+            + (unknownCount > 0 ? ", " + unknownCount + " silent" : "");
     }
 
     private interface Work {

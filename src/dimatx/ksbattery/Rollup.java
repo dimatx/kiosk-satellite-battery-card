@@ -15,20 +15,30 @@ import org.json.JSONObject;
  * Turns the discovery and watch payloads into the card data the Battery card reads as
  * {@code data.battery}.
  *
- * <p>Discovery names every battery; the watch render carries the current level of each. A battery
- * missing from the watch render is unknown, never healthy. The published rows are the ones a card
- * can act on: unknown readings, binary low readings, and numeric levels at or below the highest Low
- * a card can be set to (or the reading's own Battery Notes threshold, if that is higher). Which of
- * them are low or critical is decided by each card's settings, so two cards can share one rollup.
+ * <p>Discovery names every battery; the watch render carries the current level of each. The
+ * published rows are the ones a card can act on: binary low readings, numeric levels at or below
+ * the highest Low a card can be set to (or the reading's own Battery Notes threshold, if that is
+ * higher), and silent batteries. Which of them are low or critical is decided by each card's
+ * settings, so two cards can share one rollup.
+ *
+ * <p>A battery is silent when its sensor is {@code unavailable}: an empty battery often stops the
+ * device talking. Not silent: {@code unknown} (a sleepy device after a restart), a state Home
+ * Assistant restored because its integration is not loaded, a battery whose device still reports
+ * through another battery sensor, and a discovered battery missing from the render (rediscovery
+ * settles that). The cards count a silent battery only after {@link #SILENT_AFTER_MS}, so a restart
+ * or a reload never shows up; the row carries {@code since_ms} for that.
  */
 final class Rollup {
     private Rollup() {}
 
     /**
-     * The most rows published. Cards count low, critical and unknown batteries from these rows, so
+     * The most rows published. Cards count low, critical and silent batteries from these rows, so
      * the cap is far above what a home has at or below 50%; the popup itself draws 50.
      */
     static final int MAX_ROWS = 400;
+
+    /** How long a battery must stay unavailable before it counts as silent: a day. */
+    static final long SILENT_AFTER_MS = 24L * 60 * 60 * 1000;
 
     /** The highest Low a card setting can select. */
     private static final double MAX_SELECTABLE_LOW = 50;
@@ -37,6 +47,7 @@ final class Rollup {
         String id = "";
         String name = "";
         String kind = "n";
+        String device = "";
     }
 
     private static final class Reading {
@@ -47,13 +58,13 @@ final class Rollup {
         boolean hasLow;
         long sinceMs;
         String type = "";
+        boolean restored;
     }
 
     private static final class Row {
         Battery battery;
         Reading reading;
-        boolean missing;
-        boolean unknown;
+        boolean silent;
     }
 
     /** The data published before the first render arrives. */
@@ -69,6 +80,10 @@ final class Rollup {
     }
 
     static Map<String, Object> build(String discoveryJson, String watchJson) throws Exception {
+        return build(discoveryJson, watchJson, System.currentTimeMillis());
+    }
+
+    static Map<String, Object> build(String discoveryJson, String watchJson, long nowMs) throws Exception {
         List<Battery> batteries = new ArrayList<>();
         JSONArray discovered = new JSONObject(discoveryJson).optJSONArray("rows");
         if (discovered != null) {
@@ -81,6 +96,7 @@ final class Rollup {
                 battery.name = row.optString(1, "");
                 if (battery.name.isEmpty()) battery.name = battery.id;
                 battery.kind = row.optString(2, "n");
+                battery.device = row.optString(3, "");
                 batteries.add(battery);
             }
         }
@@ -112,39 +128,48 @@ final class Rollup {
                     }
                     if (row.length() > 4) reading.sinceMs = row.optLong(4, 0L);
                     if (row.length() > 5 && !row.isNull(5)) reading.type = row.optString(5, "").trim();
+                    if (row.length() > 6) reading.restored = row.optBoolean(6, false);
                     readings.put(id, reading);
                 }
             }
         }
 
+        // Devices that still report through one of their batteries: a silent sibling is not empty.
+        java.util.Set<String> talking = new java.util.HashSet<>();
+        for (Battery battery : batteries) {
+            Reading reading = readings.get(battery.id);
+            if (reading == null || battery.device.isEmpty() || reading.restored) continue;
+            String state = reading.state.toLowerCase(Locale.US);
+            if (!"unavailable".equals(state) && !"unknown".equals(state)) talking.add(battery.device);
+        }
+
         List<Row> published = new ArrayList<>();
-        int unknown = 0;
+        int silent = 0;
         for (Battery battery : batteries) {
             Row row = new Row();
             row.battery = battery;
             row.reading = readings.get(battery.id);
-            row.missing = row.reading == null;
-            if (row.missing) {
-                row.unknown = true;
-            } else if ("b".equals(battery.kind)) {
-                String state = row.reading.state.toLowerCase(Locale.US);
-                row.unknown = !"on".equals(state) && !"off".equals(state);
-                if ("off".equals(state)) continue;
-            } else if (!row.reading.hasLevel) {
-                row.unknown = true;
+            if (row.reading == null) continue;
+            String state = row.reading.state.toLowerCase(Locale.US);
+            if ("b".equals(battery.kind) ? "on".equals(state) : row.reading.hasLevel) {
+                if (row.reading.hasLevel) {
+                    double limit = Math.max(MAX_SELECTABLE_LOW,
+                        row.reading.hasLow ? row.reading.low : 0);
+                    if (row.reading.level > limit) continue;
+                }
+            } else if ("unavailable".equals(state) && !row.reading.restored
+                    && !talking.contains(battery.device)) {
+                row.silent = true;
+                if (row.reading.sinceMs > 0 && nowMs - row.reading.sinceMs >= SILENT_AFTER_MS) silent++;
             } else {
-                double limit = Math.max(MAX_SELECTABLE_LOW,
-                    row.reading.hasLow ? row.reading.low : 0);
-                if (row.reading.level > limit) continue;
+                continue;
             }
-            if (row.unknown) unknown++;
             published.add(row);
         }
 
         published.sort(Comparator
-            .comparingInt((Row row) -> row.unknown ? 2 : row.reading.hasLevel ? 0 : 1)
-            .thenComparingDouble(row -> row.reading != null && row.reading.hasLevel
-                ? row.reading.level : 0)
+            .comparingInt((Row row) -> row.silent ? 2 : row.reading.hasLevel ? 0 : 1)
+            .thenComparingDouble(row -> row.reading.hasLevel ? row.reading.level : 0)
             .thenComparing(row -> row.battery.name, String.CASE_INSENSITIVE_ORDER));
 
         List<Object> rows = new ArrayList<>();
@@ -156,7 +181,7 @@ final class Rollup {
         data.put("state", batteries.isEmpty() ? "empty" : "ready");
         data.put("stale", false);
         data.put("total", batteries.size());
-        data.put("unknown", unknown);
+        data.put("unknown", silent);
         data.put("rows", rows);
         data.put("rows_overflow", Math.max(0, published.size() - rows.size()));
         return data;
@@ -176,17 +201,12 @@ final class Rollup {
         out.put("id", row.battery.id);
         out.put("name", row.battery.name);
         out.put("kind", row.battery.kind);
-        out.put("missing", row.missing);
-        if (row.reading != null) {
-            if (row.reading.hasLevel) out.put("level", row.reading.level);
-            if (row.reading.hasLow) out.put("low_threshold", row.reading.low);
-            out.put("state", row.reading.state);
-            out.put("since_ms", row.reading.sinceMs);
-            if (!row.reading.type.isEmpty()) out.put("type", row.reading.type);
-        } else {
-            out.put("state", "");
-            out.put("since_ms", 0L);
-        }
+        if (row.silent) out.put("silent", true);
+        if (row.reading.hasLevel) out.put("level", row.reading.level);
+        if (row.reading.hasLow) out.put("low_threshold", row.reading.low);
+        out.put("state", row.reading.state);
+        out.put("since_ms", row.reading.sinceMs);
+        if (!row.reading.type.isEmpty()) out.put("type", row.reading.type);
         return out;
     }
 }
