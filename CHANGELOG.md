@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.2
+
+- The setting is now **Use Battery Notes integration**, and its description names where the Battery Notes integration comes from. Saved settings carry over.
+
 ## 0.4.1
 
 - Plugin settings are in two sections: **Batteries** (**Ignore rechargeable batteries**, renamed from **Leave out rechargeable devices**, and **Ignore label**) and **Battery Notes**. Saved settings carry over.

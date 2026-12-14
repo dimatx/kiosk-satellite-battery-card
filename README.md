@@ -21,7 +21,7 @@ The card looks like the native tiles beside it: a battery icon in a tinted disc,
 | --- | --- | --- |
 | Every battery is fine | Green | `All batteries OK`, plus the number found on wide cards. |
 | Any battery is at or below **Critical** | Red | The affected batteries' names on wide cards, otherwise `1 critical · 2 low`. Critical wins over every other state. |
-| Any battery is at or below **Low** | Amber | Their names, or `2 low`. With Battery Notes, a battery's own threshold can raise **Low** for it. |
+| Any battery is at or below **Low** | Amber | Their names, or `2 low`. With the [Battery Notes](https://github.com/andrew-codechimp/HA-Battery-Notes) integration, a battery's own threshold can raise **Low** for it. |
 | Any battery stopped reporting, or reports no level | Amber | `1 unknown`. Turn this count off in the card settings. |
 | No batteries were found | Amber | `No batteries found`. Never shown as all-clear. |
 | Home Assistant is unreachable | Gray | `Home Assistant unreachable`. |
@@ -36,7 +36,7 @@ Tap the card for the details: a header such as `1 critical · 3 low · 2 unknown
 
 ### Battery Notes (optional)
 
-The card needs no other integration. If you use [Battery Notes](https://github.com/andrew-codechimp/HA-Battery-Notes), the plugin setting **Use Battery Notes** (on by default) makes the card use it:
+The card needs no other integration. If you use the [Battery Notes](https://github.com/andrew-codechimp/HA-Battery-Notes) integration, the plugin setting **Use Battery Notes integration** (on by default) makes the card use it:
 
 - each battery's own Battery Notes low threshold, when it is higher than the card's **Low** (a battery can count as low sooner, never later; **Critical** stays the card's);
 - Battery Notes' battery entity in place of the device's original one, so a device is not counted twice;
@@ -51,7 +51,7 @@ A battery is an entity with the battery device class, either a percentage sensor
 
 - entities without a device, and entities of service devices: template sensors, composite trackers and summaries such as Entity Availability's "any low battery";
 - hidden entities and phones (the Home Assistant companion app);
-- duplicates: an on/off low sensor is used only when its device reports no percentage, and with **Use Battery Notes** on, Battery Notes' entity replaces the original;
+- duplicates: an on/off low sensor is used only when its device reports no percentage, and with **Use Battery Notes integration** on, Battery Notes' entity replaces the original;
 - rechargeable batteries, while **Ignore rechargeable batteries** is on (the default): batteries of devices with a charging sensor, such as tablets, cars and robot vacuums, and batteries Battery Notes marks as rechargeable.
 
 To hide anything else, such as a UPS or a sensor stored away for the winter, give its device or battery entity the Home Assistant label `battery_ignore`. The label name is the plugin's **Ignore label** setting.
