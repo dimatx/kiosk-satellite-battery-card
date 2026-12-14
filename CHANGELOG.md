@@ -6,7 +6,7 @@
 - The per-card **Battery Notes thresholds, if installed** switch is replaced by that plugin setting.
 - Test downloads retry and fall back to a Maven Central mirror, so a rate-limited CI runner no longer fails a release.
 
-## 0.2.1
+## 0.2.1 (not released; included in 0.3.0)
 
 - Battery Notes is optional, and the settings now say so: **Leave out rechargeable devices** (phones, tablets, cars and other devices with a charging sensor, plus devices Battery Notes marks as rechargeable) and **Battery Notes thresholds, if installed**. The README describes Battery Notes as an optional extra. No behavior changes.
 
