@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.0
+
+- With Battery Notes, popup rows say when the battery was last replaced, such as **Replaced 10 months ago**. The new plugin setting **Show when batteries were last replaced** (Battery Notes section, on by default) turns it off. It reads Battery Notes' `battery_last_replaced` from the sensor the card already watches, so it adds no subscription.
+
 ## 0.5.0
 
 - **Silent batteries, as Spook judges them.** A battery counts as silent, not unknown, only after its sensor has been `unavailable` for a full day, so a Home Assistant restart or an integration reload no longer shows up on the card. `unknown`, restored states (integration not loaded) and a battery whose device still reports through another battery sensor never count. The card says `1 silent`; the popup group is **Silent** with **No reading for 2d**.

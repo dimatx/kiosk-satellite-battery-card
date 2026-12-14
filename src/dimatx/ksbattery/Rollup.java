@@ -59,6 +59,7 @@ final class Rollup {
         long sinceMs;
         String type = "";
         boolean restored;
+        long replacedMs;
     }
 
     private static final class Row {
@@ -129,6 +130,7 @@ final class Rollup {
                     if (row.length() > 4) reading.sinceMs = row.optLong(4, 0L);
                     if (row.length() > 5 && !row.isNull(5)) reading.type = row.optString(5, "").trim();
                     if (row.length() > 6) reading.restored = row.optBoolean(6, false);
+                    if (row.length() > 7) reading.replacedMs = Math.max(0L, row.optLong(7, 0L));
                     readings.put(id, reading);
                 }
             }
@@ -207,6 +209,7 @@ final class Rollup {
         out.put("state", row.reading.state);
         out.put("since_ms", row.reading.sinceMs);
         if (!row.reading.type.isEmpty()) out.put("type", row.reading.type);
+        if (row.reading.replacedMs > 0) out.put("replaced_ms", row.reading.replacedMs);
         return out;
     }
 }

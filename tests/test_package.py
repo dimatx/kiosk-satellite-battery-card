@@ -42,7 +42,7 @@ class PackageTest(unittest.TestCase):
     def test_plugin_settings_and_sections(self):
         manifest = json.loads((ROOT / "kiosk-satellite-plugin.json").read_text(encoding="utf-8"))
         settings = {s["key"]: s for s in manifest["settings"]}
-        self.assertEqual(list(settings), ["rechargeables", "ignore_label", "battery_notes"])
+        self.assertEqual(list(settings), ["rechargeables", "ignore_label", "battery_notes", "last_replaced"])
         self.assertEqual(settings["battery_notes"]["type"], "boolean")
         self.assertEqual(settings["battery_notes"]["default"], True)
         self.assertIn("no effect unless", settings["battery_notes"]["description"])
@@ -54,7 +54,9 @@ class PackageTest(unittest.TestCase):
         self.assertNotIn("Battery Notes", settings["rechargeables"]["title"])
         # Battery Notes is its own section, apart from the settings every user has.
         self.assertEqual({k: s["group"] for k, s in settings.items()},
-                         {"rechargeables": "Batteries", "ignore_label": "Batteries", "battery_notes": "Battery Notes"})
+                         {"rechargeables": "Batteries", "ignore_label": "Batteries", "battery_notes": "Battery Notes", "last_replaced": "Battery Notes"})
+        self.assertEqual(settings["last_replaced"]["default"], True)
+        self.assertEqual(settings["last_replaced"]["visibleWhen"], {"key": "battery_notes", "equals": True})
 
     def test_battery_card_and_its_settings(self):
         manifest = json.loads((ROOT / "kiosk-satellite-plugin.json").read_text(encoding="utf-8"))

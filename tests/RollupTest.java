@@ -306,6 +306,16 @@ public final class RollupTest {
         check("type", "2\u00d7 CR2032", first.get("type"));
         if (!Providers.watch(Arrays.asList("sensor.a"), true).contains("battery_type_and_quantity")) fail("type is not read");
         if (Providers.watch(Arrays.asList("sensor.a"), false).contains("battery_type_and_quantity")) fail("type is read with Battery Notes off");
+        // Last replaced: an eighth field, read only with Battery Notes and the setting both on.
+        if (!Providers.watch(Arrays.asList("sensor.a"), true, true).contains("battery_last_replaced")) fail("last replaced is not read");
+        if (Providers.watch(Arrays.asList("sensor.a"), true, false).contains("battery_last_replaced")) fail("last replaced is read with the setting off");
+        if (Providers.watch(Arrays.asList("sensor.a"), false, true).contains("battery_last_replaced")) fail("last replaced is read with Battery Notes off");
+        String replaced = "{\"rows\":[[\"sensor.b0\",5,\"5\",null,1,null,false,1766776140175],[\"sensor.b1\",6,\"6\",null,1,null,false,0]]}";
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> replacedRows = (List<Map<String, Object>>) Rollup.build(
+            discovered(battery("sensor.b0", "A", "n"), battery("sensor.b1", "B", "n")), replaced).get("rows");
+        check("replaced published", 1766776140175L, replacedRows.get(0).get("replaced_ms"));
+        check("unknown replaced is left out", null, replacedRows.get(1).get("replaced_ms"));
     }
 
     private static int count(List<Map<String, Object>> rows, String name) {

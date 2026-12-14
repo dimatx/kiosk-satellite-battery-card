@@ -142,6 +142,8 @@
                 "entity": "=battery.id"
               },
               "let": {
+                "replaced_days": "=num(battery.replaced_ms ?? 0) > 0 ? max(0, -days_until(battery.replaced_ms) + tick * 0) : null",
+                "replaced_text": "=replaced_days == null ? '' : 'Replaced ' + (replaced_days < 1 ? 'today' : replaced_days < 2 ? 'yesterday' : replaced_days < 61 ? str(replaced_days) + ' days ago' : replaced_days < 731 ? str(floor(replaced_days / 30.44)) + ' months ago' : str(floor(replaced_days / 365.25)) + ' years ago')",
                 "minutes": "=num(battery.since_ms ?? 0) > 0 ? max(0, -minutes_until(battery.since_ms) + tick * 0) : null",
                 "for_text": "=minutes == null ? '' : minutes < 1 ? ' just now' : minutes < 60 ? ' for ' + str(minutes) + 'm' : minutes < 2880 ? ' for ' + str(floor(minutes / 60)) + 'h' : ' for ' + str(floor(minutes / 1440)) + 'd'"
               },
@@ -179,6 +181,14 @@
                       {
                         "type": "text",
                         "text": "=str(round(num(battery.level))) + '%' + for_text + ((battery.type ?? '') != '' ? ' · ' + battery.type : '')",
+                        "size": "=size.state",
+                        "max_lines": 1,
+                        "color": "=skin.muted"
+                      },
+                      {
+                        "type": "text",
+                        "text": "=replaced_text",
+                        "visible": "=replaced_text != ''",
                         "size": "=size.state",
                         "max_lines": 1,
                         "color": "=skin.muted"
@@ -230,6 +240,8 @@
                 "entity": "=battery.id"
               },
               "let": {
+                "replaced_days": "=num(battery.replaced_ms ?? 0) > 0 ? max(0, -days_until(battery.replaced_ms) + tick * 0) : null",
+                "replaced_text": "=replaced_days == null ? '' : 'Replaced ' + (replaced_days < 1 ? 'today' : replaced_days < 2 ? 'yesterday' : replaced_days < 61 ? str(replaced_days) + ' days ago' : replaced_days < 731 ? str(floor(replaced_days / 30.44)) + ' months ago' : str(floor(replaced_days / 365.25)) + ' years ago')",
                 "minutes": "=num(battery.since_ms ?? 0) > 0 ? max(0, -minutes_until(battery.since_ms) + tick * 0) : null",
                 "for_text": "=minutes == null ? '' : minutes < 1 ? ' just now' : minutes < 60 ? ' for ' + str(minutes) + 'm' : minutes < 2880 ? ' for ' + str(floor(minutes / 60)) + 'h' : ' for ' + str(floor(minutes / 1440)) + 'd'",
                 "detail": "=(battery.kind == 'b' ? 'Reports low' + for_text : str(round(num(battery.level))) + '%' + for_text) + ((battery.type ?? '') != '' ? ' · ' + battery.type : '')"
@@ -268,6 +280,14 @@
                       {
                         "type": "text",
                         "text": "=detail",
+                        "size": "=size.state",
+                        "max_lines": 1,
+                        "color": "=skin.muted"
+                      },
+                      {
+                        "type": "text",
+                        "text": "=replaced_text",
+                        "visible": "=replaced_text != ''",
                         "size": "=size.state",
                         "max_lines": 1,
                         "color": "=skin.muted"
@@ -319,6 +339,8 @@
                 "entity": "=battery.id"
               },
               "let": {
+                "replaced_days": "=num(battery.replaced_ms ?? 0) > 0 ? max(0, -days_until(battery.replaced_ms) + tick * 0) : null",
+                "replaced_text": "=replaced_days == null ? '' : 'Replaced ' + (replaced_days < 1 ? 'today' : replaced_days < 2 ? 'yesterday' : replaced_days < 61 ? str(replaced_days) + ' days ago' : replaced_days < 731 ? str(floor(replaced_days / 30.44)) + ' months ago' : str(floor(replaced_days / 365.25)) + ' years ago')",
                 "minutes": "=max(0, -minutes_until(battery.since_ms) + tick * 0)",
                 "detail": "='No reading for ' + (minutes < 2880 ? str(floor(minutes / 60)) + 'h' : str(floor(minutes / 1440)) + 'd')"
               },
@@ -358,6 +380,14 @@
                         "text": "=detail",
                         "size": "=size.state",
                         "max_lines": 2,
+                        "color": "=skin.muted"
+                      },
+                      {
+                        "type": "text",
+                        "text": "=replaced_text",
+                        "visible": "=replaced_text != ''",
+                        "size": "=size.state",
+                        "max_lines": 1,
                         "color": "=skin.muted"
                       }
                     ]

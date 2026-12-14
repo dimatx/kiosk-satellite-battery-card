@@ -4,7 +4,7 @@
   "id": "ks-battery-card",
   "name": "Battery card",
   "icon": "icon.png",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "minAndroidSdk": 24,
   "minAppVersion": "2026.12.10",
   "entryClass": "dimatx.ksbattery.BatteryPlugin",
@@ -40,6 +40,15 @@
       "group": "Battery Notes",
       "default": true,
       "description": "Optional. For the Battery Notes integration for Home Assistant (github.com/andrew-codechimp/HA-Battery-Notes). Uses its battery entities, shows each battery's type in the popup, ignores batteries it marks as rechargeable and uses its low threshold when it is higher than the card's Low. Has no effect unless Battery Notes is installed."
+    },
+    {
+      "key": "last_replaced",
+      "type": "boolean",
+      "title": "Show when batteries were last replaced",
+      "group": "Battery Notes",
+      "default": true,
+      "description": "Popup rows say when Battery Notes last recorded a new battery, such as Replaced 10 months ago.",
+      "visibleWhen": { "key": "battery_notes", "equals": true }
     }
   ],
   "dashboard": {

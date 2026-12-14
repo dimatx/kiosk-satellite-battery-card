@@ -59,6 +59,7 @@ public final class BatteryPlugin implements KioskPlugin {
     private boolean skipRechargeable = true;
     private String ignoreLabel = "battery_ignore";
     private boolean useNotes = true;
+    private boolean showReplaced = true;
     private boolean notesFound;
     /** What the Energy dashboard's battery sources name, read before each discovery. */
     private List<String> homeBatteries = new ArrayList<>();
@@ -285,6 +286,10 @@ public final class BatteryPlugin implements KioskPlugin {
         if (settings == null) return false;
         boolean before = skipRechargeable;
         boolean beforeNotes = useNotes;
+        boolean beforeReplaced = showReplaced;
+        Object replaced = settings.get("last_replaced");
+        if (replaced instanceof Boolean) showReplaced = (Boolean) replaced;
+        else if (replaced != null) showReplaced = Boolean.parseBoolean(String.valueOf(replaced));
         String beforeLabel = ignoreLabel;
         Object notes = settings.get("battery_notes");
         if (notes instanceof Boolean) useNotes = (Boolean) notes;
@@ -297,7 +302,8 @@ public final class BatteryPlugin implements KioskPlugin {
         } else if (value != null) {
             skipRechargeable = Boolean.parseBoolean(String.valueOf(value));
         }
-        return skipRechargeable != before || useNotes != beforeNotes || !ignoreLabel.equals(beforeLabel);
+        return skipRechargeable != before || useNotes != beforeNotes || showReplaced != beforeReplaced
+            || !ignoreLabel.equals(beforeLabel);
     }
 
     /**
@@ -406,7 +412,7 @@ public final class BatteryPlugin implements KioskPlugin {
         java.util.List<java.util.List<String>> chunks = Providers.chunks(ids);
         watchChunks = chunks.size();
         for (int i = 0; i < chunks.size(); i++) {
-            String template = Providers.watch(chunks.get(i), useNotes);
+            String template = Providers.watch(chunks.get(i), useNotes, showReplaced);
             host.haSubscribe(WATCH_PREFIX + i, renderTemplate(template), (ok, data, error) -> run(() -> {
                 if (attempt != generation) return;
                 if (ok) {

@@ -18,7 +18,8 @@ import java.util.List;
  *
  * <p>The watch template names the discovered entities explicitly and renders one row per entity
  * that still exists: {@code [entity_id, level_or_null, state, low_threshold_or_null, since_ms,
- * type_or_null, restored]}.
+ * type_or_null, restored, replaced_ms]}: {@code replaced_ms} is when Battery Notes says the battery
+ * was last replaced, 0 when unknown or not asked for.
  * Naming them keeps the listener list exact, so Home Assistant renders again only when one of
  * these readings changes. An entity removed between discovery and a render simply drops out; the
  * plugin treats a discovered entity that is missing from a render as unknown.
@@ -169,6 +170,10 @@ final class Providers {
     }
 
     static String watch(List<String> ids, boolean useNotes) {
+        return watch(ids, useNotes, false);
+    }
+
+    static String watch(List<String> ids, boolean useNotes, boolean replaced) {
         StringBuilder list = new StringBuilder("[");
         for (int i = 0; i < ids.size(); i++) {
             if (i > 0) list.append(',');
@@ -185,7 +190,10 @@ final class Providers {
                 : "{% set low = none %}{% set kind = none %}")
             + "{% set ns.rows = ns.rows + [[id, level, st.state, (low | float(none)),"
             + " ((as_timestamp(st.last_changed, 0) * 1000) | int), kind,"
-            + " (st.attributes.restored | default(false)) == true]] %}"
+            + " (st.attributes.restored | default(false)) == true,"
+            + (useNotes && replaced
+                ? " ((as_timestamp(state_attr(id,'battery_last_replaced'), 0) * 1000) | int)]] %}"
+                : " 0]] %}")
             + "{% endif %}"
             + "{% endfor %}"
             + "{{ dict(rows=ns.rows) | to_json }}";

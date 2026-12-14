@@ -23,6 +23,7 @@ const helpers = {
   filter: (list, fn) => (list ?? []).filter(fn),
   map: (list, fn) => (list ?? []).map(fn),
   // Ages by since_ms: a silent battery a day old, one an hour old, anything else 2h05m.
+  days_until: (t) => -t,
   minutes_until: (t) => (t === DAY_OLD ? -1500 : t === HOUR_OLD ? -60 : -125),
 };
 
@@ -346,4 +347,27 @@ test("popup rows show the Battery Notes battery type when there is one", () => {
   assert.match(text(crit, rows[0]), / · 2× CR2032$/);
   const lowT = groups.find((child) => child.type === "repeat" && child.items === "=slice(lows, 0, 50)").template;
   assert.doesNotMatch(text(lowT, rows[1]), /·/);
+});
+
+test("popup rows say when Battery Notes last recorded a new battery", () => {
+  // days_until is mocked as -replaced_ms, so replaced_ms is the age in days here.
+  const groups = popup.child.children.filter((child) => child.type === "column").flatMap((child) => child.children);
+  const crit = groups.find((child) => child.type === "repeat" && child.items === "=slice(crit, 0, 50)").template;
+  const line = (days) => {
+    const battery = { ...row("Garage", 5), replaced_ms: days };
+    const s = lets(crit, { ...popupScope({ ...ok, total: 10, rows: [battery] }), battery });
+    const third = crit.child.children[1].children[2];
+    return evaluate(third.visible, s) ? evaluate(third.text, s) : null;
+  };
+  assert.equal(line(0.5), "Replaced today");
+  assert.equal(line(1), "Replaced yesterday");
+  assert.equal(line(45), "Replaced 45 days ago");
+  assert.equal(line(61), "Replaced 2 months ago");
+  assert.equal(line(305), "Replaced 10 months ago");
+  assert.equal(line(800), "Replaced 2 years ago");
+  assert.equal(line(undefined), null);
+  for (const items of ["=slice(lows, 0, 50)", "=slice(unknown_rows, 0, 50)"]) {
+    const t = groups.find((child) => child.type === "repeat" && child.items === items).template;
+    assert.equal(t.child.children[1].children[2].text, "=replaced_text");
+  }
 });

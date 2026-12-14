@@ -48,12 +48,13 @@ The plugin settings, in Plugin Manager, apply to every Battery card on the kiosk
 | Batteries | **Ignore rechargeable batteries** | On | Leaves out devices with a charging sensor, such as tablets, cars and robot vacuums. |
 | Batteries | **Ignore label** | `battery_ignore` | Leaves out any device or battery entity with this Home Assistant label, such as a UPS or a sensor stored for the winter. |
 | Battery Notes | **Use Battery Notes integration** | On | See below. Has no effect unless Battery Notes is installed. |
+| Battery Notes | **Show when batteries were last replaced** | On | Shown while **Use Battery Notes integration** is on. |
 
 ### Battery Notes (optional)
 
 If you use the [Battery Notes](https://github.com/andrew-codechimp/HA-Battery-Notes) integration, the card also:
 
-- shows each battery's type in the popup, such as **2× CR2032**;
+- shows each battery's type in the popup, such as **2× CR2032**, and when it was last replaced, such as **Replaced 10 months ago** (plugin setting **Show when batteries were last replaced**, on by default);
 - uses a battery's own Battery Notes low threshold when it is higher than the card's **Low**, so it can count as low sooner, never later (**Critical** stays the card's);
 - reads Battery Notes' battery entity instead of the device's own, so nothing is counted twice;
 - ignores batteries Battery Notes marks as rechargeable, while **Ignore rechargeable batteries** is on.
