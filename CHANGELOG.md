@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.4
+
+- README: the screenshot at the top shows the details popup beside the cards. No plugin changes.
+
 ## 0.4.3
 
 - The card's icon follows its state, as on the Door card: a battery with a heart when all are OK, a low battery when any is low, a battery with an alert when any is critical, and a battery with a question mark for unknown. It no longer shows an alert on an all-clear card.

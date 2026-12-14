@@ -1,7 +1,7 @@
 # Battery card for Kiosk Satellite
 
 <p align="center">
-  <img src="docs/battery-readme-hero.png" width="800" alt="Battery cards in several sizes: all batteries OK in green, low batteries in amber and a critical battery in red.">
+  <img src="docs/battery-readme-hero.png" width="900" alt="Battery cards in several sizes, all batteries OK in green, low in amber and critical in red, beside the details popup: 1 critical, 2 low, 117 OK, each battery with its level, how long it has been there and its battery type, such as 8% for 2d, 4× AA.">
 </p>
 
 A card for **Kiosk Satellite 2026.12.10 or newer** that shows which batteries in your home are low, critical or no longer reporting. It finds every battery Home Assistant knows about on its own, so there is no entity list to keep up to date. It works with any Home Assistant; the [Battery Notes](https://github.com/andrew-codechimp/HA-Battery-Notes) integration is an optional extra.
@@ -27,10 +27,6 @@ The card looks like a native tile: a battery icon in a tinted disc, the card's n
 | Home Assistant unreachable | Gray | `Home Assistant unreachable` |
 
 Tap the card for the details: the counts, then the batteries grouped as **Critical**, **Low** and **Unknown**, each with its level and how long it has been that way. With Battery Notes, each row also shows the battery type. Tap a row to open the battery in Home Assistant.
-
-<p align="center">
-  <img src="docs/battery-readme-popup.png" width="640" alt="The Battery popup: 1 critical, 2 low, 117 OK, with each battery's level, how long it has been there and its battery type, such as 8% for 2d, 4× AA.">
-</p>
 
 ## Settings
 
