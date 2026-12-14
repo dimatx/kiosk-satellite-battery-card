@@ -38,7 +38,7 @@ Tap the card for the details: a header such as `1 critical · 3 low · 2 unknown
 
 The card needs no other integration. If you use [Battery Notes](https://github.com/andrew-codechimp/HA-Battery-Notes), it makes use of it:
 
-- each battery's own Battery Notes low threshold, when it is higher than the card's **Low** (so a battery can count as low sooner, never later; **Critical** stays the card's). Turn **Use Battery Notes thresholds, if available** off to use the card's **Low** everywhere;
+- each battery's own Battery Notes low threshold, when it is higher than the card's **Low** (so a battery can count as low sooner, never later; **Critical** stays the card's). Turn **Battery Notes thresholds, if installed** off to use the card's **Low** everywhere;
 - Battery Notes' battery entity in place of the device's original one, so a device is not counted twice;
 - devices Battery Notes marks as rechargeable are left out with the other rechargeables.
 

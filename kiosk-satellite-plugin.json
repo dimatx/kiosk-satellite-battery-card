@@ -79,7 +79,7 @@
           {
             "key": "use_device_thresholds",
             "type": "switch",
-            "name": "Use Battery Notes thresholds, if available",
+            "name": "Battery Notes thresholds, if installed",
             "default": true
           },
           {
