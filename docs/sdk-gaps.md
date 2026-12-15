@@ -25,6 +25,25 @@ already do that with less traffic") and instead watches one `render_template` ov
 discovered first. Say in the guide which size of entity set each option is for, and what
 `maxEntities` does when it is exceeded.
 
+## 12. Plugin settings cannot depend on runtime state (2026-12-14)
+
+**Status:** Open.
+
+**Feature request.** `visibleWhen` reads only other settings. **Use Battery Notes integration**
+should be disabled, or say "not installed", when Home Assistant has no Battery Notes, but a plugin
+cannot mark a setting from what it finds at runtime. The plugin says it in its description ("Has no
+effect unless Battery Notes is installed") and in its status line. A condition on a value the plugin
+publishes, or a way to disable a setting with a reason, would fix it.
+
+## 13. Unit tests can pass where the device build fails (2026-12-14)
+
+**Status:** Open.
+
+**Tooling gap.** Android's `org.json` throws the checked `JSONException`; the Maven `org.json` that
+plain-JVM tests use does not. Code calling `new JSONObject().put(...)` without a `try` passed all of
+this card's tests and failed only `tools/build.py`. A test classpath that matches the device (or
+compiling tests against `android.jar` in `tools/test.py`) would catch it before a release.
+
 ## Home Assistant behaviors this card works around (not SDK gaps)
 
 - **A template re-renders for every entity it read.** Enumerating a device class reads every
