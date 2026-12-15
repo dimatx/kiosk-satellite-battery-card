@@ -37,11 +37,17 @@ final class Rollup {
      */
     static final int MAX_ROWS = 400;
 
+    /**
+     * The most bytes of rows published. Kiosk Satellite holds at most 64 KB of a plugin's card data
+     * and keeps the old data when a publish is larger, so the rows stop well short of it.
+     */
+    static final int MAX_ROW_BYTES = 48 * 1024;
+
     /** How long a battery must stay unavailable before it counts as silent: a day. */
     static final long SILENT_AFTER_MS = 24L * 60 * 60 * 1000;
 
-    /** The highest Low a card setting can select. */
-    private static final double MAX_SELECTABLE_LOW = 50;
+    /** The highest Low a card setting can select, used while the cards' own settings are unknown. */
+    static final double MAX_SELECTABLE_LOW = 50;
 
     private static final class Battery {
         String id = "";
@@ -85,6 +91,15 @@ final class Rollup {
     }
 
     static Map<String, Object> build(String discoveryJson, String watchJson, long nowMs) throws Exception {
+        return build(discoveryJson, watchJson, nowMs, MAX_SELECTABLE_LOW);
+    }
+
+    /**
+     * @param maxLow the highest Low (or Critical) any placed card uses: levels above it are not
+     *     published, unless the battery's own Battery Notes threshold is higher.
+     */
+    static Map<String, Object> build(String discoveryJson, String watchJson, long nowMs, double maxLow)
+            throws Exception {
         List<Battery> batteries = new ArrayList<>();
         JSONArray discovered = new JSONObject(discoveryJson).optJSONArray("rows");
         if (discovered != null) {
@@ -155,7 +170,7 @@ final class Rollup {
             String state = row.reading.state.toLowerCase(Locale.US);
             if ("b".equals(battery.kind) ? "on".equals(state) : row.reading.hasLevel) {
                 if (row.reading.hasLevel) {
-                    double limit = Math.max(MAX_SELECTABLE_LOW,
+                    double limit = Math.max(maxLow,
                         row.reading.hasLow ? row.reading.low : 0);
                     if (row.reading.level > limit) continue;
                 }
@@ -175,8 +190,12 @@ final class Rollup {
             .thenComparing(row -> row.battery.name, String.CASE_INSENSITIVE_ORDER));
 
         List<Object> rows = new ArrayList<>();
+        int bytes = 0;
         for (int i = 0; i < Math.min(MAX_ROWS, published.size()); i++) {
-            rows.add(row(published.get(i)));
+            Map<String, Object> out = row(published.get(i));
+            bytes += new JSONObject(out).toString().getBytes(java.nio.charset.StandardCharsets.UTF_8).length + 1;
+            if (bytes > MAX_ROW_BYTES) break;
+            rows.add(out);
         }
 
         Map<String, Object> data = new HashMap<>();

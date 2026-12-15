@@ -27,7 +27,7 @@ jobs:
         uses: actions/checkout@v5
         with:
           repository: jxlarrea/kiosk-satellite-plugins
-          ref: 1985825b9aa2a6c4db1ebba35aa61d02b1d96b13
+          ref: 41ae5727cef12998cb158b8777032fa8b023c9aa
           path: .ks-sdk
           persist-credentials: false
       - uses: actions/setup-java@v5

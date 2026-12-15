@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.0
+
+- On Kiosk Satellite releases after 2026.12.17, the plugin reads what its cards are set to (`getCardSettings`) and publishes only the batteries at or below the highest **Low** or **Critical** among them, instead of everything at or below 50%. Older releases keep the old behavior.
+- The published batteries stop well short of Kiosk Satellite's 64 KB card data limit; the rest are counted as "Only the lowest N shown". If Kiosk Satellite still refuses an update, the status line says so and the cards keep the last data.
+- Built against Kiosk Satellite plugin SDK `41ae572`, which compiles sources as UTF-8. `docs/sdk-gaps.md` marks the gaps the SDK has since resolved.
+
 ## 0.6.0
 
 - With Battery Notes, popup rows say when the battery was last replaced, such as **Replaced 10 months ago**. The new plugin setting **Show when batteries were last replaced** (Battery Notes section, on by default) turns it off. It reads Battery Notes' `battery_last_replaced` from the sensor the card already watches, so it adds no subscription.

@@ -22,7 +22,7 @@ ORG_JSON_MIRRORS = [
     "https://maven-central.storage-download.googleapis.com/maven2/",
 ]
 ORG_JSON_SHA256 = "3cf6cd6892e32e2b4c1c39e0f52f5248a2f5b37646fdfbb79a66b46b618414ed"
-SOURCES = ["Rollup.java", "TemplateEvents.java", "Providers.java"]
+SOURCES = ["Rollup.java", "TemplateEvents.java", "Providers.java", "CardSettings.java"]
 
 
 def download():

@@ -2,20 +2,20 @@
 
 Gaps in the Kiosk Satellite plugin SDK found while building this plugin. The [Uptime card's
 gaps](https://github.com/dimatx/kiosk-satellite-uptime-card/blob/main/docs/sdk-gaps.md) are
-numbered 1–10 there and are not repeated here; this card was built on the same architecture, so it
-hits 1 (no entity discovery in template cards), 4 (the `render_template` event shape is
-undocumented), 5 (card-data limits are unclear), 7 (overflow drops the newest render), 8 (pausing
-on `shown` shows stale data on wake), 9 (the build ignores source encoding) and 10 (more-info has
-no history). Numbers here continue that list.
+numbered 1–10 there, with their status, and are not repeated here. Since SDK `41ae572` only 1
+(no entity discovery in template cards), 7 (overflow drops the newest render) and 10 (more-info has
+no history) still affect this card; it reads its cards' settings (2) to publish less. Numbers here continue that list.
 
-Last checked on 2026-12-13 against SDK `1985825` and Kiosk Satellite 2026.12.15: all gaps below
-are open.
+Last checked on 2026-12-14 against SDK `41ae572` and Kiosk Satellite 2026.12.19: each gap says
+whether it is still open.
 
 Gap 11 decided the plugin's subscription design. The Home Assistant behaviors the card works
 around are listed separately below: they are not Kiosk Satellite SDK gaps and should not be filed
 there.
 
 ## 11. Per-entity subscriptions stop at 16 entities (2026-12-13)
+
+**Status:** Open. The new Follow a template section documents the `render_template` alternative this plugin uses.
 
 **Documentation gap; shapes the design.** `getHostApi` describes `ha.entity.*` subscriptions as
 `maxEntities: 16`. A card whose membership is a whole device class is well past that: this Home

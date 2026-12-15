@@ -26,6 +26,8 @@ public final class RollupTest {
         watchNamesEveryEntity();
         discoverySkipsMirrorsPhonesAndRechargeables();
         watchIsChunkedAndMerged();
+        rowsStopShortOfTheCardDataLimit();
+        theCardsSettingsNarrowWhatIsPublished();
         if (failures > 0) {
             System.err.println(failures + " check(s) failed");
             System.exit(1);
@@ -316,6 +318,53 @@ public final class RollupTest {
             discovered(battery("sensor.b0", "A", "n"), battery("sensor.b1", "B", "n")), replaced).get("rows");
         check("replaced published", 1766776140175L, replacedRows.get(0).get("replaced_ms"));
         check("unknown replaced is left out", null, replacedRows.get(1).get("replaced_ms"));
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void rowsStopShortOfTheCardDataLimit() throws Exception {
+        List<String> names = new ArrayList<>();
+        List<String> watch = new ArrayList<>();
+        StringBuilder longName = new StringBuilder();
+        for (int i = 0; i < 120; i++) longName.append('x');
+        for (int i = 0; i < 400; i++) {
+            names.add(battery("sensor.battery_with_a_long_entity_id_" + i, longName + "" + i, "n"));
+            watch.add(reading("sensor.battery_with_a_long_entity_id_" + i, "5", "5", "null", i));
+        }
+        Map<String, Object> data = Rollup.build(discovered(names.toArray(new String[0])),
+            watched(watch.toArray(new String[0])));
+        List<Map<String, Object>> rows = (List<Map<String, Object>>) data.get("rows");
+        int bytes = new org.json.JSONObject(data).toString().getBytes("UTF-8").length;
+        if (bytes > 60 * 1024) fail("card data is " + bytes + " bytes, over the 64 KB limit");
+        if (rows.size() >= 400) fail("rows were not capped by size");
+        check("the rest is counted", 400 - rows.size(), data.get("rows_overflow"));
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void theCardsSettingsNarrowWhatIsPublished() throws Exception {
+        String discovery = discovered(battery("sensor.a", "A", "n"), battery("sensor.b", "B", "n"),
+            battery("sensor.c", "C", "n"));
+        String watch = watched(reading("sensor.a", "15", "15", "null", 1),
+            reading("sensor.b", "40", "40", "null", 2), reading("sensor.c", "40", "40", "45.0", 3));
+        List<Map<String, Object>> rows = (List<Map<String, Object>>) Rollup.build(discovery, watch, 0, 20).get("rows");
+        check("above every card's Low is left out", 0, count(rows, "B"));
+        check("a higher Battery Notes threshold still keeps it", 1, count(rows, "C"));
+        check("low is kept", 1, count(rows, "A"));
+
+        Map<String, Object> low30 = new HashMap<>();
+        low30.put("low", 30);
+        low30.put("critical", 10);
+        Map<String, Object> critical35 = new HashMap<>();
+        critical35.put("low", 20);
+        critical35.put("critical", 35.0);
+        Map<String, Object> cards = new HashMap<>();
+        cards.put("battery", Arrays.asList(low30, critical35));
+        check("highest Low or Critical", 35.0, CardSettings.maxLow(java.util.Collections.singletonMap("cards", cards), "battery"));
+        cards.put("battery", Arrays.asList());
+        check("no card keeps the maximum", Rollup.MAX_SELECTABLE_LOW,
+            CardSettings.maxLow(java.util.Collections.singletonMap("cards", cards), "battery"));
+        check("unreadable keeps the maximum", Rollup.MAX_SELECTABLE_LOW, CardSettings.maxLow(null, "battery"));
+        cards.put("battery", Arrays.asList(new HashMap<>()));
+        check("defaults count", 20.0, CardSettings.maxLow(java.util.Collections.singletonMap("cards", cards), "battery"));
     }
 
     private static int count(List<Map<String, Object>> rows, String name) {

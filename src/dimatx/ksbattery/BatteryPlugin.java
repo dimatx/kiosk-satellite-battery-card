@@ -51,6 +51,7 @@ public final class BatteryPlugin implements KioskPlugin {
     /** Renders arriving within this quiet period are coalesced; only the latest is published. */
     private static final long SETTLE_MILLIS = 1000;
     private static final String CARDS_EVENT = "dashboard.cards";
+    private static final String SETTINGS_EVENT = "cards.settings";
 
     private PluginHost host;
     private ScheduledExecutorService worker;
@@ -70,6 +71,8 @@ public final class BatteryPlugin implements KioskPlugin {
     private int failures;
     private boolean retryPending;
     private Map<String, Object> lastData;
+    /** The highest Low or Critical of the placed cards; the selectable maximum until they are read. */
+    private double cardsMaxLow = Rollup.MAX_SELECTABLE_LOW;
     private String lastSignature;
     /** Whether a card is (or was a moment ago) placed on this kiosk, so the subscriptions run. */
     private boolean wanted = true;
@@ -119,6 +122,8 @@ public final class BatteryPlugin implements KioskPlugin {
         if (payload == null) return;
         if (("ks." + CARDS_EVENT).equals(event)) {
             run(() -> follow(payload.get("placed")));
+        } else if (("ks." + SETTINGS_EVENT).equals(event)) {
+            readCardSettings();
         } else if (event != null && event.startsWith("ks.ha.subscription.")) {
             String key = event.substring("ks.ha.subscription.".length());
             run(() -> handle(key, payload));
@@ -253,7 +258,8 @@ public final class BatteryPlugin implements KioskPlugin {
         }
         chunkEvents.clear();
         if (watchChunks == 0 || chunkResults.size() < watchChunks) return;
-        Map<String, Object> data = Rollup.build(discoveryJson, Providers.merge(chunkResults.values()));
+        Map<String, Object> data = Rollup.build(discoveryJson, Providers.merge(chunkResults.values()),
+            System.currentTimeMillis(), cardsMaxLow);
         lastData = data;
         publish(data, false);
         host.status(statusLine(data) + notesStatus() + overflowStatus(), false);
@@ -318,6 +324,28 @@ public final class BatteryPlugin implements KioskPlugin {
             });
         } catch (Throwable unsupported) {
             host.log("Battery: card visibility is unavailable; staying subscribed");
+        }
+        // Kiosk Satellite releases after 2026.12.17 say what the cards are set to, so only the
+        // batteries some card can show are published. Older ones keep the selectable maximum.
+        try {
+            host.subscribe(SETTINGS_EVENT);
+        } catch (Throwable unsupported) {
+            // Older host: no settings event.
+        }
+        readCardSettings();
+    }
+
+    private void readCardSettings() {
+        try {
+            host.executeCommand("getCardSettings", new HashMap<>(), (ok, data, error) -> run(() -> {
+                double maxLow = ok ? CardSettings.maxLow(data, DATA_KEY) : Rollup.MAX_SELECTABLE_LOW;
+                if (maxLow == cardsMaxLow) return;
+                cardsMaxLow = maxLow;
+                host.log("Battery: publishing batteries at or below " + Math.round(maxLow) + "%");
+                if (watchChunks > 0 && chunkResults.size() >= watchChunks) renderChunks();
+            }));
+        } catch (Throwable unsupported) {
+            cardsMaxLow = Rollup.MAX_SELECTABLE_LOW;
         }
     }
 
@@ -471,8 +499,15 @@ public final class BatteryPlugin implements KioskPlugin {
     private void publish(Map<String, Object> data, boolean force) {
         String signature = Rollup.signature(data);
         if (!force && signature.equals(lastSignature)) return;
-        lastSignature = signature;
-        host.publishCardData(DATA_KEY, data);
+        try {
+            host.publishCardData(DATA_KEY, data);
+            lastSignature = signature;
+        } catch (IllegalArgumentException | IllegalStateException refused) {
+            // Over a card data limit, or too many changes in a second: the cards keep the last data.
+            lastSignature = null;
+            host.status("Battery: Kiosk Satellite refused the card data (" + refused.getMessage()
+                + "); showing the last published batteries", true);
+        }
     }
 
     private String notesStatus() {

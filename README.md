@@ -89,7 +89,7 @@ A battery is named after its device; a device with several names each one, such 
 - **Home Assistant does the work.** One short `render_template` finds the batteries; a second watches only those, so Home Assistant sends an update only when one of them changes. Large homes are split into groups of 100 batteries, one subscription each.
 - **Only while a card is placed.** With no Battery card on any of the kiosk's dashboards, the plugin holds no subscriptions. Under the screensaver they stay on, so the card is current the moment the screen wakes.
 - **Bursts settle first.** When many batteries change at once, the card waits for one quiet second and draws only the result.
-- **No polling, no history.** Only batteries that need attention are sent to the card.
+- **No polling, no history.** Only batteries that need attention are sent to the card. On Kiosk Satellite releases after 2026.12.17 the plugin reads its cards' settings and sends only the batteries at or below the highest **Low** among them, and it always stays within Kiosk Satellite's 64 KB card data limit.
 
 ## Privacy
 
