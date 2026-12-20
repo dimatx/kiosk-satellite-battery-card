@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.1
+
+- Redrawn plugin icon. README rewritten and shortened; settings and background moved to `docs/how-it-works.md`. Tighter setting descriptions.
+
 ## 0.7.0
 
 - On Kiosk Satellite releases after 2026.12.17, the plugin reads what its cards are set to (`getCardSettings`) and publishes only the batteries at or below the highest **Low** or **Critical** among them, instead of everything at or below 50%. Older releases keep the old behavior.

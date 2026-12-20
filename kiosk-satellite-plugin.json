@@ -4,11 +4,11 @@
   "id": "ks-battery-card",
   "name": "Battery card",
   "icon": "icon.png",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "minAndroidSdk": 24,
   "minAppVersion": "2026.12.10",
   "entryClass": "dimatx.ksbattery.BatteryPlugin",
-  "description": "Low and critical batteries at a glance, found in Home Assistant on its own.",
+  "description": "Low, critical and silent batteries, found automatically.",
   "author": "dimatx",
   "license": "MIT",
   "capabilities": [
@@ -23,7 +23,7 @@
       "title": "Ignore rechargeable batteries",
       "group": "Batteries",
       "default": true,
-      "description": "Batteries of devices with a charging sensor, such as tablets, cars and robot vacuums."
+      "description": "Skips devices with a charging sensor, such as tablets, cars and robot vacuums."
     },
     {
       "key": "ignore_label",
@@ -31,7 +31,7 @@
       "title": "Ignore label",
       "group": "Batteries",
       "default": "battery_ignore",
-      "description": "Batteries whose device or entity has this Home Assistant label are left out."
+      "description": "Skips any device or battery with this Home Assistant label."
     },
     {
       "key": "battery_notes",
@@ -39,7 +39,7 @@
       "title": "Use Battery Notes integration",
       "group": "Battery Notes",
       "default": true,
-      "description": "Optional. For the Battery Notes integration for Home Assistant (github.com/andrew-codechimp/HA-Battery-Notes). Uses its battery entities, shows each battery's type in the popup, ignores batteries it marks as rechargeable and uses its low threshold when it is higher than the card's Low. Has no effect unless Battery Notes is installed."
+      "description": "Uses the Battery Notes integration (github.com/andrew-codechimp/HA-Battery-Notes) for battery entities, types, rechargeable flags and low thresholds. No effect unless it is installed."
     },
     {
       "key": "last_replaced",
@@ -47,7 +47,7 @@
       "title": "Show when batteries were last replaced",
       "group": "Battery Notes",
       "default": true,
-      "description": "Popup rows say when Battery Notes last recorded a new battery, such as Replaced 10 months ago.",
+      "description": "Popup rows show when the battery was replaced, such as Replaced 10 months ago.",
       "visibleWhen": { "key": "battery_notes", "equals": true }
     }
   ],
@@ -56,7 +56,7 @@
       {
         "key": "battery",
         "name": "Battery",
-        "description": "Which batteries are low, critical or no longer reporting.",
+        "description": "Low, critical and silent batteries at a glance.",
         "icon": "mdi:battery",
         "group": "information",
         "template": "cards/battery.json",

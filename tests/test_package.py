@@ -45,7 +45,7 @@ class PackageTest(unittest.TestCase):
         self.assertEqual(list(settings), ["rechargeables", "ignore_label", "battery_notes", "last_replaced"])
         self.assertEqual(settings["battery_notes"]["type"], "boolean")
         self.assertEqual(settings["battery_notes"]["default"], True)
-        self.assertIn("no effect unless", settings["battery_notes"]["description"])
+        self.assertIn("No effect unless", settings["battery_notes"]["description"])
         self.assertEqual(settings["ignore_label"]["type"], "string")
         self.assertEqual(settings["ignore_label"]["default"], "battery_ignore")
         self.assertEqual(settings["rechargeables"]["type"], "boolean")
