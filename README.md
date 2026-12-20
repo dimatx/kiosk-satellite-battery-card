@@ -117,6 +117,9 @@ See the [changelog](https://github.com/dimatx/kiosk-satellite-battery-card/blob/
 - [Action bar](https://github.com/dimatx/kiosk-satellite-action-bar): controls for lights, shades, locks and more.
 - [Leak card](https://github.com/dimatx/ks-leak-card): leak and battery status at a glance.
 - [Door card](https://github.com/dimatx/kiosk-satellite-door-card): door and lock status at a glance.
+- [Live notifications](https://github.com/dimatx/kiosk-satellite-live-notifications): rotating entity updates on dashboards and screensavers.
+- [Vehicle card](https://github.com/dimatx/kiosk-satellite-vehicle-card): battery, charging and controls for your car.
+- [Days until card](https://github.com/dimatx/ks-days-until-card): countdown to your next event.
 
 ## License
 
