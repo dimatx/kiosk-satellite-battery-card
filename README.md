@@ -1,31 +1,77 @@
+<div align="center">
+
+<img src="assets/icon.png" width="96" alt="Battery card">
+
 # Battery card for Kiosk Satellite
 
-<p align="center">
-  <img src="docs/battery-readme-hero.png" width="900" alt="Battery cards in several sizes beside the details popup.">
+### Know which batteries need you, at a glance.
+
+<p>
+<a href="https://github.com/jxlarrea/kiosk-satellite"><img src="https://img.shields.io/badge/Kiosk%20Satellite-2026.12.10%2B-41BDF5.svg" alt="Kiosk Satellite 2026.12.10 or newer"></a>
+<a href="https://github.com/dimatx/kiosk-satellite-battery-card/releases/latest"><img src="https://img.shields.io/github/v/release/dimatx/kiosk-satellite-battery-card?label=Release&color=e2702f" alt="The latest release"></a>
+<a href="https://github.com/dimatx/kiosk-satellite-battery-card/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-green.svg" alt="MIT license"></a>
 </p>
 
-**Know which batteries need you, at a glance.**
+A [Kiosk Satellite](https://github.com/jxlarrea/kiosk-satellite) plugin that lists the batteries that are low, critical or gone silent on your dashboard.
 
-Your dashboard lists the batteries that are low, critical or gone silent, with no entity list to maintain. The card finds every battery Home Assistant knows about. **Requires Kiosk Satellite 2026.12.10 or newer.**
+<p>
+<a href="https://kiosksatellite.com/redirect/plugin/?repository=dimatx/kiosk-satellite-battery-card"><img src="https://kiosksatellite.com/img/badges/plugin-add.svg" alt="Install in Kiosk Satellite"></a>
+</p>
 
-## Highlights
+<p>
+<a href="https://github.com/dimatx/kiosk-satellite-battery-card#get-started">Get started</a> &middot;
+<a href="https://github.com/dimatx/kiosk-satellite-battery-card#what-it-shows">What it shows</a> &middot;
+<a href="https://github.com/dimatx/kiosk-satellite-battery-card#layout">Layout</a> &middot;
+<a href="https://github.com/dimatx/kiosk-satellite-battery-card/blob/main/CHANGELOG.md">Changelog</a> &middot;
+<a href="https://github.com/dimatx/kiosk-satellite-battery-card#contributing">Contributing</a>
+</p>
 
-- **Nothing to configure.** The card finds your batteries on its own.
+<p>
+<img src="docs/battery-readme-hero.png" width="800" alt="Battery cards in several sizes beside the details popup">
+</p>
+
+</div>
+
+## Features
+
+- **Nothing to configure.** The card finds every battery Home Assistant knows about, with no entity list to maintain.
 - **Never a false all-clear.** No batteries found shows amber, not green.
 - **Silent batteries caught.** A sensor unavailable for a full day counts as silent.
 - **Details in one tap.** Tap the card for each battery's level and time at that level; tap a row to open it in Home Assistant.
 
-## Install
+Also built in:
 
-[![Install in Kiosk Satellite](https://kiosksatellite.com/img/badges/plugin-add.svg)](https://kiosksatellite.com/redirect/plugin/?repository=dimatx/kiosk-satellite-battery-card)
+- 🔋 **Battery Notes.** Shows each battery's type and replacement date.
+- 🚫 **Smart exclusions.** Skips rechargeable devices, home batteries and anything you label.
+- 📐 **Fits any size.** An icon alone, or names of the affected batteries on wide cards.
+- ⚡ **Light on Home Assistant.** It subscribes only to your batteries, and only while a card is placed.
 
-Or paste `https://github.com/dimatx/kiosk-satellite-battery-card` into **Settings → Plugin Manager → Add plugin**. Enable **Battery card** on each kiosk that shows it.
+<details>
+<summary><b>Every feature in detail</b></summary>
 
-## Set up
+- **Automatic discovery.** Every battery-class, percentage or on/off low-battery entity on a physical device is included. Template sensors, groups, hidden entities, phones and home batteries are left out.
+- **Two thresholds.** Set **Low at or below (%)** (default 20) and **Critical at or below (%)** (default 10) per card, each 5–50%.
+- **Honest status.** No batteries found shows amber. Home Assistant unreachable shows gray.
+- **Silent detection.** A battery unavailable for a full day shows **No reading for 2d** in the popup. A restart, a reload or a sleepy device does not trigger it.
+- **Popup with details.** Each battery's level and time at that level. A row opens it in Home Assistant.
+- **Battery Notes.** Shows battery types such as **2× CR2032** and when each was replaced, and honors a battery's own higher low threshold.
+- **Ignore rules.** **Ignore rechargeable batteries** is on by default, and the **Ignore label** (`battery_ignore`) skips any device or battery entity with that label.
+- **Colors your way.** The icon alone, or the entire card, turns green, amber or red.
+- **Efficient.** Home Assistant sends an update only when one of your batteries changes, and bursts settle before the card redraws.
 
-1. In the native dashboard editor, choose **Add card → Battery**.
-2. Set **Low at or below (%)** (default 20) and **Critical at or below (%)** (default 10).
-3. Optional: install [Battery Notes](https://github.com/andrew-codechimp/HA-Battery-Notes) to see battery types and replacement dates.
+The full rules are in [How it works](docs/how-it-works.md).
+
+</details>
+
+## Get started
+
+You need Kiosk Satellite **2026.12.10** or newer and Home Assistant connected to the kiosk.
+
+1. **Install it** with the badge above, or paste `https://github.com/dimatx/kiosk-satellite-battery-card` into **Settings → Plugin Manager → Add plugin**.
+2. **Enable Battery card** on each kiosk that shows it.
+3. **Add the card.** In the native dashboard editor, choose **Add card → Battery**.
+4. **Set your thresholds.** Set **Low at or below (%)** (default 20) and **Critical at or below (%)** (default 10).
+5. **Optional:** install [Battery Notes](https://github.com/andrew-codechimp/HA-Battery-Notes) to see battery types and replacement dates.
 
 Every setting is in [How it works](docs/how-it-works.md#settings).
 
@@ -48,16 +94,16 @@ Every setting is in [How it works](docs/how-it-works.md#settings).
 | Up to 6 columns | Icon, name and a short status |
 | 7–12 columns | Icon, name and the affected batteries' names |
 
-## Privacy
+## Where data goes
 
-The card uses the kiosk's existing Home Assistant connection, read-only, and sends nothing to third parties.
+The card uses the kiosk's existing Home Assistant connection, read-only. It sends nothing to third parties.
 
-## Development
+## Contributing
 
-- Build a local ZIP: `python tools/build.py <path-to-this-repository>` from the [plugin SDK](https://github.com/jxlarrea/kiosk-satellite-plugins).
-- Test: `python tests/test_package.py`, `python tests/test_templates.py`, `python tests/test_rollup.py` (needs a JDK) and `node --test tests/test_appearance.js`.
-- Release: publish a GitHub release tagged `vX.Y.Z`; the **Release** workflow attaches the assets. Never upload them by hand.
-- See the [changelog](CHANGELOG.md). Report bugs in [Issues](https://github.com/dimatx/kiosk-satellite-battery-card/issues).
+- **Test:** `python tests/test_package.py`, `python tests/test_templates.py`, `python tests/test_rollup.py` (needs a JDK) and `node --test tests/test_appearance.js`.
+- **Build:** `python tools/build.py <path-to-this-repository>` from the [plugin SDK](https://github.com/jxlarrea/kiosk-satellite-plugins) makes a local ZIP.
+- **Release:** publish a GitHub release tagged `vX.Y.Z`; the **Release** workflow attaches the assets. Never upload them by hand.
+- **More:** see the [changelog](CHANGELOG.md), the [design notes](docs/how-it-works.md) and report bugs in [Issues](https://github.com/dimatx/kiosk-satellite-battery-card/issues).
 
 ## More Kiosk Satellite plugins
 
